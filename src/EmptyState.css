@@ -1,0 +1,60 @@
+/* Pages vides : verre dépoli et pastille colorée, sans personnage. Mêmes teintes que l'application, en sombre et en clair. */
+.mc-empty-state {
+  --es-back: #2a2a30;
+  --es-paper: #eeedf3;
+  --es-paper-2: #dddce6;
+  --es-paper-3: #cfced9;
+  --es-line: #b9b8c6;
+  --es-frost-top: rgba(176, 176, 192, 0.5);
+  --es-frost-bottom: rgba(92, 92, 108, 0.62);
+  --es-edge: rgba(255, 255, 255, 0.22);
+  --es-ring: #111113;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 22px 16px 28px;
+}
+.App.light-theme .mc-empty-state {
+  --es-back: #c9c9d3;
+  --es-paper: #ffffff;
+  --es-paper-2: #f1f0f6;
+  --es-paper-3: #e6e5ee;
+  --es-line: #c9c8d6;
+  --es-frost-top: rgba(255, 255, 255, 0.55);
+  --es-frost-bottom: rgba(205, 205, 218, 0.72);
+  --es-edge: rgba(255, 255, 255, 0.8);
+  --es-ring: #ffffff;
+}
+.mc-empty-art { display: flex; align-items: flex-end; justify-content: center; margin-bottom: 6px; }
+.mc-empty-object { width: 118px; height: auto; overflow: visible; }
+.mc-empty-title { font-size: 1.12rem; font-weight: 700; line-height: 1.3; max-width: 320px; }
+.mc-empty-text { margin: 0; max-width: 310px; color: var(--text-muted, #9a9aa3); font-size: 0.9rem; line-height: 1.45; }
+
+.mc-empty-state.compact { padding: 14px 10px 16px; gap: 6px; }
+.mc-empty-state.compact .mc-empty-art { margin-bottom: 2px; }
+.mc-empty-state.compact .mc-empty-object { width: 84px; }
+.mc-empty-state.compact .mc-empty-title { font-size: 0.95rem; }
+.mc-empty-state.compact .mc-empty-text { font-size: 0.84rem; }
+
+.mc-empty-object .es-back { fill: var(--es-back); }
+.mc-empty-object .es-ring { fill: var(--es-back); }
+.mc-empty-object .es-paper { fill: var(--es-paper); }
+.mc-empty-object .es-paper.p2 { fill: var(--es-paper-2); }
+.mc-empty-object .es-paper.p3 { fill: var(--es-paper-3); }
+.mc-empty-object .es-line, .mc-empty-object .es-cell, .mc-empty-object .es-avatar { fill: var(--es-line); }
+.mc-empty-object .es-accent { fill: #8b6cff; }
+.mc-empty-object .es-dot { fill: #8b6cff; }
+.mc-empty-object .es-staff path, .mc-empty-object .es-axis { stroke: var(--es-line); stroke-width: 1.2; fill: none; }
+.mc-empty-object .es-frost-top { stop-color: var(--es-frost-top); }
+.mc-empty-object .es-frost-bottom { stop-color: var(--es-frost-bottom); }
+.mc-empty-object .es-edge { fill: none; stroke: var(--es-edge); stroke-width: 1.2; }
+.mc-empty-object .es-badge-bg { stroke: var(--es-ring); stroke-width: 4; paint-order: stroke; }
+
+/* Mouvements lents : les feuilles flottent, la pastille respire. */
+.mc-empty-object .es-sheets { animation: es-float 6s ease-in-out infinite; }
+.mc-empty-object .es-badge > * { transform-box: fill-box; transform-origin: center; animation: es-pop 4.5s ease-in-out infinite; }
+@keyframes es-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes es-pop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { .mc-empty-object * { animation: none !important; } }

@@ -1,41 +1,28 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import '@fontsource/roboto/latin-700.css';
 import './App.css';
-import './Redesign.css';
-import './ReferencePolish.css';
+import './MyChordViews.css';
+import './Shell.css';
+import './ListPages.css';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import PWAInstallPrompt from './components/PWAInstallPrompt';
-import PreviewExperience from './components/PreviewExperience';
-import { isPreviewMode } from './firebase/config';
+import { isNativeShell, initNativeInsets } from './platform';
 
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker
-    .register('/firebase-messaging-sw.js')
-    .then((registration) => console.log('✅ Service Worker enregistré:', registration))
-    .catch((error) => console.log('❌ Erreur Service Worker:', error));
+// Plein écran Android : marges du système et encoche, transmises par l'APK.
+initNativeInsets();
+
+// Hors ligne pour la PWA. Les apps Android (Capacitor) et bureau (Tauri) embarquent déjà leurs fichiers.
+if ('serviceWorker' in navigator && !isNativeShell() && window.isSecureContext && process.env.NODE_ENV === 'production') {
+  navigator.serviceWorker.register(`${process.env.PUBLIC_URL || '.'}/sw.js`).catch(() => {});
 }
 
+// En mode aperçu (?preview=1), l'application elle-même tourne sur les données fictives (voir data/config.js) :
+// même interface que la vraie, sans réseau. Le badge « Démo » le signale, la déconnexion en sort.
 function AppRoot() {
-  const [showFullApp, setShowFullApp] = useState(false);
-  useEffect(() => {
-    if (!showFullApp) return undefined;
-    const restoreThemeBackground = () => {
-      document.querySelectorAll('.App').forEach((element) => {
-        const image = element.style.backgroundImage;
-        if (image) element.style.setProperty('background-image', image, 'important');
-      });
-    };
-    restoreThemeBackground();
-    const observer = new MutationObserver(restoreThemeBackground);
-    const rootElement = document.getElementById('root');
-    if (rootElement) observer.observe(rootElement, { attributes: true, attributeFilter: ['style'], subtree: true });
-    return () => observer.disconnect();
-  }, [showFullApp]);
-
   return (
     <>
-      {isPreviewMode && !showFullApp ? <PreviewExperience onOpenFullApp={() => setShowFullApp(true)} /> : <App />}
-      {isPreviewMode && showFullApp && <button className="reference-return-preview" type="button" onClick={() => setShowFullApp(false)}>← Retour au tableau de bord aperçu</button>}
+      <App />
       <PWAInstallPrompt />
     </>
   );

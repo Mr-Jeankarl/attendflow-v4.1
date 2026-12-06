@@ -1,0 +1,24 @@
+# Configuration du Worker MyChord (API + synchronisation).
+name = "mychord-api"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[vars]
+# Origines autorisées (séparées par des virgules) : l'URL Cloudflare Pages, le domaine final,
+# l'app Android (Capacitor : https://localhost) et l'app de bureau (Tauri : http://tauri.localhost).
+ALLOWED_ORIGINS = "http://localhost:3000,https://localhost,capacitor://localhost,http://tauri.localhost,tauri://localhost"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mychord"
+# Renseigné après `wrangler d1 create mychord`.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Fichiers (partitions, audios, logo, photos).
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "mychord-files"
+
+[triggers]
+crons = ["17 3 * * *"]

@@ -1,0 +1,61 @@
+# Met en ligne l'API (Worker + D1 + R2) puis la PWA (Cloudflare Pages), à chaque push sur main.
+# Secrets : CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
+# Variables du dépôt : API_URL (adresse du Worker), WEB_ORIGIN (adresse Pages, ex. https://mychord.pages.dev).
+name: 2 - Déployer l'API et la PWA
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+concurrency: deploy
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci --legacy-peer-deps
+      - run: npm test
+      - name: Migrations de la base
+        run: npx wrangler d1 migrations apply mychord --remote
+      - name: Déployer le Worker
+        run: |
+          ORIGINS="http://localhost:3000,https://localhost,capacitor://localhost,http://tauri.localhost,tauri://localhost"
+          if [ -n "${{ vars.WEB_ORIGIN }}" ]; then ORIGINS="${{ vars.WEB_ORIGIN }},$ORIGINS"; fi
+          npx wrangler deploy --var "ALLOWED_ORIGINS:$ORIGINS"
+
+  web:
+    needs: api
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci --legacy-peer-deps
+      - name: Vérifier l'adresse de l'API
+        run: test -n "${{ vars.API_URL }}" || (echo "Variable API_URL manquante (Settings > Secrets and variables > Actions > Variables)." && exit 1)
+      - run: CI=true npx react-scripts test --watchAll=false
+      - name: Construire la PWA
+        run: npm run build
+        env:
+          REACT_APP_API_URL: ${{ vars.API_URL }}
+          PUBLIC_URL: .
+      - name: Publier sur Cloudflare Pages
+        run: npx wrangler pages deploy build --project-name mychord --branch main

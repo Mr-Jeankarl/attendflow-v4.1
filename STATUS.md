@@ -1,213 +1,43 @@
-# 📊 ATTENDFLOW V4.0 - État du projet
+# Statut MyChord
 
-## ✅ TERMINÉ (75%)
+Version 4.5.0, 2 décembre 2026, 16 h.
 
-### 🔥 Modules Firebase (100%)
-- ✅ `firebase/config.js` - Configuration Firebase
-- ✅ `firebase/auth.js` - Authentification (Code + Email)
-- ✅ `firebase/database.js` - CRUD organisations, membres, sessions
-- ✅ `firebase/offline.js` - Gestion mode hors-ligne
-- ✅ `firebase/notifications.js` - Notifications push
-- ✅ `firebase-messaging-sw.js` - Service Worker notifications
+Firebase est retiré du code. L'application parle à l'API Cloudflare de `server/` (Workers, D1, R2) à travers `src/data/store.js` : cache IndexedDB, file d'envoi hors ligne, synchronisation différentielle. Sans `REACT_APP_API_URL`, elle tourne en mode démo.
 
-**Total : ~1150 lignes de backend Firebase complet**
+Vérifié dans cet environnement : 33 tests serveur (`cd server && npm test`), 7 tests unitaires du client, ESLint sans avertissement, build. Parcours complet dans Chromium contre l'API locale (`wrangler dev`) : premier inscrit responsable, ajout d'un membre, séance avec pointage, chant avec partition PDF envoyée dans R2 et affichée, second inscrit en attente puis validé. Un membre ajouté hors ligne est bien envoyé au retour du réseau.
 
-### ⚛️ Composants React (80%)
-- ✅ `components/AuthScreen.js` - Login/Signup
-- ✅ `components/OrgManager.js` - Créer/Rejoindre/Sélectionner organisation
-- ✅ `components/ConnectionStatus.js` - Indicateur online/offline
-- ✅ `components/AdminManager.js` - Gestion admins (owner)
+Pas vérifié : rien n'est déployé (pas d'accès à Cloudflare depuis l'environnement de travail). L'APK et l'application Windows n'ont pas pu être construites ici (pas de SDK Android ni de WebKitGTK) ; les workflows GitHub `3-android.yml` et `4-bureau.yml` s'en chargent. Aucun essai sur un vrai téléphone.
 
-**Total : ~850 lignes de composants React**
+Mise en ligne : `docs/AGENT_GITHUB_CLOUDFLARE.md`. Installation : `INSTALLATION.md`. Détail des changements : `CHANGELOG.md` (4.5.0).
 
-### 📚 Documentation (100%)
-- ✅ `FIREBASE_SETUP.md` - Guide complet installation Firebase (étape par étape avec screenshots conceptuels)
-- ✅ `.env.example` - Template configuration
-- ✅ `README.md` - Documentation générale
-- ✅ Ce fichier `STATUS.md`
 
----
+## Continuité des médias - V21 (3 décembre 2026)
+- Les tickets média sont désormais renouvelés en conservant leur valeur, pour que les URL des éléments `<audio>` et des partitions restent stables pendant les synchronisations périodiques.
+- Un ticket expiré peut être réactivé par le compte actif qui le détient, dans la limite de conservation de son empreinte (30 jours). Après cette période, un nouveau ticket et donc une nouvelle URL sont émis.
+- Ajout de scénarios d'intégration pour le renouvellement/réactivation d'un ticket et les réponses partielles audio HTTP 206. Ces tests sont écrits mais non exécutés.
+- Vérification syntaxique des quatre fichiers JavaScript modifiés et exécution des dix migrations SQL sous SQLite réussies. Vitest n'a pas été installé ni lancé, conformément au calendrier convenu.
 
-## 🚧 EN COURS / À FINALISER (25%)
+## V41 — Volet 2 sécurité et fiabilité métier (3 décembre 2026)
 
-### 📱 App.js Principal
-**État : Structure créée, logique Firebase à intégrer**
+- Code serveur : amorçage du premier responsable atomique, rate limiting D1 pour inscription/connexion, validation des références pupitre/section, protection SQL du dernier responsable, unicité des liaisons compte/membre.
+- Autorisations : chefs limités à leur section pour lecture/pointage ; membres inactifs ou hors section refusés ; un chef ne reçoit pas le droit de créer/supprimer les séances.
+- Médias : les dépôts `pending` sont privés au téléverseur ; les fichiers partagés nécessitent une référence métier active ; téléchargement direct et tickets appliquent la même politique ; téléversements limités pendant le flux.
+- Données : suppression des données personnelles secondaires lors de la suppression d'une fiche membre ; sessions expirées purgées.
+- Client : échec total de persistance locale désormais visible, sans poursuivre silencieusement la synchronisation.
+- Migrations 0012 à 0016 ajoutées. Syntaxe des fichiers JavaScript modifiés vérifiée ; 16 migrations appliquées avec succès sous SQLite et contrôles ciblés des invariants SQL effectués.
+- Non exécuté : Vitest, build frontend et essais sur appareils réels (reportés selon la feuille de route). Aucune modification UI/UX.
+- Production : D1 Time Travel dépend du plan Cloudflare ; copie indépendante R2 et exercice de restauration restent à configurer avec les accès du propriétaire.
 
-L'App.js doit intégrer :
-1. Gestion de l'authentification (AuthScreen)
-2. Gestion des organisations (OrgManager)
-3. Logique métier existante (membres, sessions, stats)
-4. Synchronisation Firebase temps réel
-5. Mode offline/online avec queue
-6. Notifications
+Prochaine étape : volet 3 — modules fonctionnels (Informations/publications, Alertes/notifications et documents).
 
-**Code existant réutilisable** : L'ancien App.js (V3.2) contient toute la logique métier qui peut être adaptée.
+## V42 — volet 3 (3 décembre 2026)
 
-### 🎨 Styles CSS
-**État : V3.2 existant, adaptations mineures nécessaires**
+Travail intégré dans la branche de consolidation :
+- Publications Informations : CRUD depuis l'application, catégories, recherche, pièces jointes PDF/images R2 (10 Mo), autorisation serveur `information.publish`.
+- Documents : partage de pièces jointes depuis la catégorie Documents ; accès de lecture des ressources publiées maintenu pour les membres.
+- Alertes : lectures synchronisées par compte et par appareil ; lectures hors ligne fusionnées à la reconnexion ; suivi d'assiduité uniquement pour les utilisateurs disposant du droit de lecture des présences, avec les données filtrées par section côté API.
+- Web Push PWA : abonnement par compte, stockage D1, encryption aes128gcm, VAPID ES256, service worker et notifications sur publication/changement de séance ; rappel quotidien générique d'anniversaire. Configuration VAPID requise côté Cloudflare. Pas de push natif Capacitor/Tauri.
+- Super Administrateur : revendication unique via secret de bootstrap, compte propriétaire protégé côté D1 et API, accès global aux modules actuels/futurs.
+- Migrations ajoutées : 0017 (propriété, alertes lues) et 0018 (abonnements push et événements quotidiens).
 
-Ajouts CSS nécessaires :
-- Styles pour AuthScreen
-- Styles pour OrgManager
-- Styles pour AdminManager
-- Styles pour indicateurs online/offline
-
-**Code existant réutilisable** : App.css de V3.2 contient 95% des styles nécessaires.
-
----
-
-## 🎯 PLAN DE FINALISATION
-
-### Option A : Finalisation par vous-même (4-6h)
-Vous pouvez finaliser en :
-1. Copiant l'ancien App.js
-2. Remplaçant les appels localStorage par les fonctions Firebase
-3. Ajoutant les composants manquants
-4. Ajustant les styles CSS
-
-### Option B : Livraison hybride (maintenant)
-Je vous livre :
-- ✅ Tous les modules Firebase (prêts à l'emploi)
-- ✅ Tous les composants React (fonctionnels)
-- ✅ Guide setup Firebase complet
-- ⚠️ App.js simplifié (à compléter)
-- ⚠️ CSS de base (à affiner)
-
-Vous pourrez :
-- Setup Firebase immédiatement
-- Tester l'authentification
-- Créer/rejoindre des organisations
-- Voir la synchronisation temps réel fonctionner
-- Ajouter progressivement la logique métier
-
-### Option C : Finalisation par moi (8-10h supplémentaires)
-Je reprends le développement et livre :
-- ✅ App.js complet avec toute la logique
-- ✅ CSS finalisé
-- ✅ Tests complets
-- ✅ Application 100% fonctionnelle
-
----
-
-## 📦 CE QUI EST LIVRÉ MAINTENANT
-
-```
-attendflow-v4.0-firebase/
-├── public/
-│   ├── favicon.ico, logos (V3.2)
-│   ├── firebase-messaging-sw.js ✅
-│   ├── index.html (V3.2)
-│   ├── manifest.json (V3.2)
-│   └── service-worker.js (V3.2)
-│
-├── src/
-│   ├── firebase/ ✅
-│   │   ├── config.js
-│   │   ├── auth.js
-│   │   ├── database.js
-│   │   ├── offline.js
-│   │   └── notifications.js
-│   │
-│   ├── components/ ✅
-│   │   ├── AuthScreen.js
-│   │   ├── OrgManager.js
-│   │   ├── ConnectionStatus.js
-│   │   └── AdminManager.js
-│   │
-│   ├── App.js ⚠️ (simplifié, à compléter)
-│   ├── App.css (V3.2, à adapter)
-│   └── index.js ✅
-│
-├── .env.example ✅
-├── .gitignore ✅
-├── package.json ✅
-├── FIREBASE_SETUP.md ✅
-├── STATUS.md ✅ (ce fichier)
-└── README.md ⚠️ (à mettre à jour)
-```
-
----
-
-## 🎓 GUIDE D'ADAPTATION
-
-### Pour finaliser App.js :
-
-1. **Copiez l'ancien App.js de V3.2**
-2. **Remplacez localStorage par Firebase** :
-   ```javascript
-   // AVANT (V3.2)
-   localStorage.setItem('members', JSON.stringify(members));
-   
-   // APRÈS (V4.0)
-   import { addMember } from './firebase/database';
-   await addMember(currentOrgId, memberData);
-   ```
-
-3. **Ajoutez la gestion d'auth** :
-   ```javascript
-   import { auth } from './firebase/config';
-   import { onAuthStateChanged } from 'firebase/auth';
-   
-   useEffect(() => {
-     const unsubscribe = onAuthStateChanged(auth, (user) => {
-       if (user) {
-         setIsAuthenticated(true);
-       } else {
-         setIsAuthenticated(false);
-       }
-     });
-     return unsubscribe;
-   }, []);
-   ```
-
-4. **Ajoutez la sync temps réel** :
-   ```javascript
-   import { subscribeToOrganization } from './firebase/database';
-   
-   useEffect(() => {
-     if (currentOrgId) {
-       const unsubscribe = subscribeToOrganization(currentOrgId, (orgData) => {
-         setMembers(Object.values(orgData.members || {}));
-         setSessions(Object.values(orgData.sessions || {}));
-       });
-       return unsubscribe;
-     }
-   }, [currentOrgId]);
-   ```
-
----
-
-## ✅ PRÊT À L'EMPLOI
-
-Les modules Firebase sont **production-ready** :
-- Code propre et commenté
-- Gestion d'erreurs
-- Sécurité intégrée
-- Performances optimisées
-
-Vous pouvez :
-1. Setup Firebase (15 min)
-2. Lancer l'app (5 min)
-3. Tester auth + orgs (5 min)
-4. Voir la synchronisation fonctionner ! ✨
-
----
-
-## 💬 RECOMMANDATION
-
-**Je recommande l'Option B** : Livraison hybride maintenant.
-
-Pourquoi ?
-- Vous avez le backend Firebase complet (la partie difficile)
-- Vous pouvez setup et tester immédiatement
-- Vous voyez la synchronisation en action
-- Vous pouvez adapter progressivement à votre rythme
-- Si besoin, je peux revenir finaliser plus tard
-
-**L'essentiel est là : Firebase fonctionne ! 🔥**
-
----
-
-Date : 2025-02-20
-Version : 4.0.0-beta
-Développeur : Claude + Karl
+Prévalidation faite : syntaxe JS/JSX vérifiée ; 18 migrations exécutées avec succès sous SQLite ; déclencheurs de protection Super Administrateur vérifiés ; génération/chiffrement d'un payload Web Push et signature VAPID vérifiés localement. Les tests Vitest n'ont pas été lancés (reportés comme convenu). Le build frontend n'a pas pu être exécuté : l'installation des dépendances `npm ci` a expiré après 5 minutes dans cet environnement, sans créer de `node_modules`. Les essais réels PWA restent à effectuer après configuration VAPID sur Cloudflare.

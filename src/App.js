@@ -1,117 +1,45 @@
 // src/App.js
-// Application principale AttendFlow V4.1 avec Firebase + Mode Démo
+// Application principale MyChord : données sur l'API Cloudflare (hors ligne d'abord) ou démo.
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import './App.css';
-import * as XLSX from 'xlsx';
-import { isDemoMode, auth, database } from './firebase/config';
-import { DEMO_ORGANIZATION, DEMO_USER } from './firebase/demoData';
+import { HomeRing, HomeTitle, sectionHint, HomeCalendarIcon, HomeMembersIcon, HomeBookIcon, CountUp } from './views/HomeParts';
+import { IconHome, IconMusic, IconMembers, IconGrid, IconChevron, MODULE_ICONS, BrandLogo } from './views/ShellIcons';
+import { isDemoMode } from './data/config';
+import { setSystemBarsTheme } from './platform';
+import { PUPITRE_NAMES } from './data/maps';
+import * as store from './data/store';
 
 // Composants
 import AuthScreen from './components/AuthScreen';
-import PendingApprovalScreen from './components/PendingApprovalScreen';
+import PendingNotice from './components/PendingNotice';
+import EmptyState from './components/EmptyState';
 
-import ConnectionStatus from './components/ConnectionStatus';
 import AdminManager from './components/AdminManager';
 import RepertoireView from './components/RepertoireView';
 import ValidationAnimation from './components/ValidationAnimation';
+import MembersView from './views/MembersView';
+import HistoryView from './views/HistoryView';
+import StatsView from './views/StatsView';
+import AlertsView, { useUnreadAlertCount } from './views/AlertsView';
+import { LineIcon } from './views/LineIcons';
+import InformationView from './views/InformationView';
+import SettingsView from './views/SettingsView';
+import AppearancePanel, { measureLuminance, shrinkImage } from './views/AppearancePanel';
+import IslandPlayer from './views/IslandPlayer';
+import ExportSheet from './views/ExportSheet';
+import { useSheet } from './views/Pickers';
+import { DateField, TimeField } from './views/Pickers';
+import { sessionCounts, formatLongDate, getInitials as initialsOf } from './views/utils';
+import { getLang, onLangChange, startTranslation, uiLocale } from './i18n';
+import { FabActionList, FabIcon, FAB_ACTIONS, fabActionsFor, defaultFabAction } from './views/FabActions';
 
-// Firebase imports – safe stubs when in demo mode
-// (Using require() for conditional loading – ESLint-compliant because
-//  static `import` statements are ALL above this line)
-/* eslint-disable import/first */
-let onAuthStateChanged_fn = () => () => {};
-let ref_fn = () => ({});
-let get_fn = async () => ({ exists: () => false, val: () => null });
-let set_fn = async () => {};
+const APP_VERSION = '4.8.0';
 
-let signOut_fn = async () => {};
-let updateUserProfile_fn = async () => {};
-
-let subscribeToOrganization_fn = () => () => {};
-let updateOrganizationName_fn = async () => {};
-let deleteOrganization_fn = async () => {};
-let addMember_fn = async () => {};
-let updateMember_fn = async () => {};
-let deleteMember_fn = async () => {};
-let createSession_fn = async () => ({});
-let updateSession_fn = async () => {};
-let deleteSession_fn = async () => {};
-let isUserOwner_fn = async () => true;
-let addSong_fn = async () => {};
-let updateSong_fn = async () => {};
-let deleteSong_fn = async () => {};
-let uploadCustomBackground_fn = async () => {};
-let removeCustomBackground_fn = async () => {};
-
-let approvePendingMember_fn = async () => {};
-let rejectPendingMember_fn = async () => {};
-let checkUserPendingStatus_fn = async () => null;
-
-let checkOnlineStatus_fn = () => true;
-let watchOnlineStatus_fn = () => () => {};
-let syncOfflineActions_fn = async () => ({ synced: 0 });
-let cacheOrganization_fn = () => {};
-let getCachedOrganization_fn = () => null;
-let addToOfflineQueue_fn = () => {};
-
-let requestNotificationPermission_fn = async () => null;
-let onMessageListener_fn = () => () => {};
-let notifyNewSession_fn = async () => {};
-
-if (!isDemoMode) {
-  // Only load real Firebase modules when credentials are available
-  const fbAuth = require('firebase/auth');
-  const fbDb = require('firebase/database');
-  const authModule = require('./firebase/auth');
-  const dbModule = require('./firebase/database');
-  const offlineModule = require('./firebase/offline');
-  const notifModule = require('./firebase/notifications');
-
-  onAuthStateChanged_fn = fbAuth.onAuthStateChanged;
-  ref_fn = fbDb.ref;
-  get_fn = fbDb.get;
-  set_fn = fbDb.set;
-
-  signOut_fn = authModule.signOut;
-  updateUserProfile_fn = authModule.updateUserProfile;
-
-  subscribeToOrganization_fn = dbModule.subscribeToOrganization;
-  updateOrganizationName_fn = dbModule.updateOrganizationName;
-  deleteOrganization_fn = dbModule.deleteOrganization;
-  addMember_fn = dbModule.addMember;
-  updateMember_fn = dbModule.updateMember;
-  deleteMember_fn = dbModule.deleteMember;
-  createSession_fn = dbModule.createSession;
-  updateSession_fn = dbModule.updateSession;
-  deleteSession_fn = dbModule.deleteSession;
-  isUserOwner_fn = dbModule.isUserOwner;
-  addSong_fn = dbModule.addSong;
-  updateSong_fn = dbModule.updateSong;
-  deleteSong_fn = dbModule.deleteSong;
-  uploadCustomBackground_fn = dbModule.uploadCustomBackground;
-  removeCustomBackground_fn = dbModule.removeCustomBackground;
-
-  // submitMemberRequest et getPendingMembers sont utilisés directement dans AuthScreen.js / via Firebase
-  approvePendingMember_fn = dbModule.approvePendingMember;
-  rejectPendingMember_fn = dbModule.rejectPendingMember;
-  checkUserPendingStatus_fn = dbModule.checkUserPendingStatus;
-
-  checkOnlineStatus_fn = offlineModule.checkOnlineStatus;
-  watchOnlineStatus_fn = offlineModule.watchOnlineStatus;
-  syncOfflineActions_fn = offlineModule.syncOfflineActions;
-  cacheOrganization_fn = offlineModule.cacheOrganization;
-  getCachedOrganization_fn = offlineModule.getCachedOrganization;
-  addToOfflineQueue_fn = offlineModule.addToOfflineQueue;
-
-  requestNotificationPermission_fn = notifModule.requestNotificationPermission;
-  onMessageListener_fn = notifModule.onMessageListener;
-  notifyNewSession_fn = notifModule.notifyNewSession;
-}
-/* eslint-enable import/first */
 
 // Liste des catégories/pupitres
 const PUPITRES = ['Soprano', 'Alto', 'Ténor', 'Basse', 'Instrumentistes', 'Maître de chœur'];
+const SECTIONS = ['Bobo-Dioulasso', 'Ouagadougou'];
 
 
 // ==========================================
@@ -121,75 +49,209 @@ function PendingMemberRow({ pending, pendingId, pendingPupitres, setPendingPupit
   const selectedPupitre = pendingPupitres[pendingId] || pending.pupitre || PUPITRES[0];
 
   const requestDate = pending.requestedAt
-    ? new Date(pending.requestedAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    ? new Date(pending.requestedAt).toLocaleDateString(uiLocale(), { day: '2-digit', month: '2-digit', year: 'numeric' })
     : 'Date inconnue';
 
   return (
-    <div className="pending-item">
-      <div className="pending-info">
-        <span className="pending-name">{pending.name || 'Nom inconnu'}</span>
-        <span className="pending-email">{pending.email || ''}</span>
-        <span className="pending-date">Demande le {requestDate}</span>
+    <div className="mc-pending">
+      <div className="mc-pending-head">
+        <span className="mc-avatar">{initialsOf(pending.name || '?')}</span>
+        <span className="mc-member-info">
+          <strong>{pending.name || 'Nom inconnu'}</strong>
+          <small>{[pending.section, pending.email].filter(Boolean).join(' · ')}</small>
+          <small>Demande le {requestDate}</small>
+        </span>
       </div>
-      <div className="pending-actions">
-        <div className="pending-select-group">
-          <label>Pupitre :</label>
-          <select
-            className="pending-pupitre-select"
-            value={selectedPupitre}
-            onChange={(e) => setPendingPupitres(prev => ({ ...prev, [pendingId]: e.target.value }))}
-          >
-            {PUPITRES.map(p => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </div>
-        <div className="pending-btn-row">
-          <button
-            className="btn-approve-small"
-            onClick={() => onApprove(pendingId, selectedPupitre)}
-          >
-            ✅ Valider
-          </button>
-          <button
-            className="btn-reject-small"
-            onClick={() => onReject(pendingId)}
-          >
-            ❌ Rejeter
-          </button>
-        </div>
+      <label className="mc-pending-field">
+        <span>Pupitre</span>
+        <select value={selectedPupitre} onChange={(e) => setPendingPupitres(prev => ({ ...prev, [pendingId]: e.target.value }))}>
+          {PUPITRES.map(p => <option key={p} value={p}>{p}</option>)}
+        </select>
+      </label>
+      <div className="mc-pending-actions">
+        <button type="button" className="mc-btn-ghost" onClick={() => onReject(pendingId)}>Refuser</button>
+        <button type="button" className="mc-btn-primary" onClick={() => onApprove(pendingId, selectedPupitre)}>Valider</button>
       </div>
     </div>
   );
 }
 
-function App() {
-  // États d'authentification et organisation
-  const [isAuthenticated, setIsAuthenticated] = useState(isDemoMode);
-  const [currentUser, setCurrentUser] = useState(isDemoMode ? DEMO_USER : null);
-  const [hasOrganization, setHasOrganization] = useState(true); // Forced to true for single org
-  const [organization, setOrganization] = useState(isDemoMode ? DEMO_ORGANIZATION : null);
-  const [isOwner, setIsOwner] = useState(isDemoMode);
-  const [isPendingMember, setIsPendingMember] = useState(false);
-  const [requestedPupitre, setRequestedPupitre] = useState('');
-  const [pendingPupitres, setPendingPupitres] = useState({});
-  const [loading, setLoading] = useState(!isDemoMode);
+const VIEW_TITLES = {
+  home: 'Accueil', history: 'Historique', members: 'Membres', newSession: 'Nouvelle séance',
+  repertoire: 'Répertoire', stats: 'Statistiques', alerts: 'Alertes', information: 'Informations', settings: 'Paramètres',
+};
+const SECONDARY_MODULES = [['history', 'Historique'], ['stats', 'Statistiques'], ['alerts', 'Alertes'], ['information', 'Informations'], ['settings', 'Paramètres']];
 
-  // États de connexion
-  const [isOnline, setIsOnline] = useState(checkOnlineStatus_fn());
-  const [isSyncing, setIsSyncing] = useState(false);
+// Pages dont l'en-tête (titre, recherche, filtres) reste en place : seule la liste défile.
+const FIXED_LIST_VIEWS = ['repertoire', 'history', 'members'];
+
+function App() {
+  // Langue de l'interface : le DOM est traduit à la volée, et l'état sert à refaire les dates.
+  const [lang, setLangState] = useState(getLang());
+  useEffect(() => { startTranslation(document.body); return onLangChange(setLangState); }, []);
+  // Données et compte : tout vient du module store (API Cloudflare hors ligne d'abord, ou démo).
+  const [snap, setSnap] = useState(() => store.getSnapshot());
+  useEffect(() => { const off = store.subscribe(setSnap); store.start(); return off; }, []);
+  const isAuthenticated = snap.status !== 'signedOut';
+  // Le nom modifié en démonstration reste dans la démonstration.
+  const DISPLAY_NAME_KEY = isDemoMode ? 'mc_demo_display_name' : 'mc_display_name';
+  const currentUser = snap.user && { ...snap.user, displayName: localStorage.getItem(DISPLAY_NAME_KEY) || snap.user.displayName };
+  const organization = snap.organization;
+  const isOwner = snap.isOwner;
+  const isSuperAdmin = !!snap.user?.roles?.some(role => (role.role_id || role.role) === 'superadmin');
+  const isPendingMember = !!snap.awaitingApproval;
+  const requestedPupitre = snap.user?.pupitre || '';
+  const loading = snap.status === 'loading';
+  const isOnline = snap.online;
+  const isSyncing = snap.syncing;
+  const [pendingPupitres, setPendingPupitres] = useState({});
 
   // États de navigation
-  const [currentView, setCurrentView] = useState('home');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [isSidebarLocked, setIsSidebarLocked] = useState(() => localStorage.getItem('sidebarLocked') === 'true');
+  const [currentView, setCurrentView] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get('view');
+    return ['information', 'history', 'alerts'].includes(requested) ? requested : 'home';
+  });
+  const [moduleMenuOpen, setModuleMenuOpen] = useState(false);
+  // Bouton + personnalisable (choix gardé sur l'appareil) ; appui long = choisir l'action.
+  const [fabPick, setFabPick] = useState(() => localStorage.getItem('mc_fab_action'));
+  const [fabPicker, setFabPicker] = useState(false);
+  const [repIntent, setRepIntent] = useState(null);
+  const fabPress = useRef({ timer: null, long: false, wasOpen: false });
+  // Nom de la page affiché brièvement au-dessus du bouton touché dans la barre.
+  const [navHint, setNavHint] = useState(null);
+  useEffect(() => {
+    if (!navHint) return undefined;
+    const t = setTimeout(() => setNavHint(null), 1300);
+    return () => clearTimeout(t);
+  }, [navHint]);
+  const [settingsPanel, setSettingsPanel] = useState(null);
+  const [sessionStatusFilter, setSessionStatusFilter] = useState('all');
   const [currentTime, setCurrentTime] = useState(new Date());
-  const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
+  // Thème choisi (clair, sombre ou auto = celui du système) et thème appliqué.
+  const [themePref, setThemePref] = useState(localStorage.getItem('themePref') || localStorage.getItem('theme') || 'dark');
+  const [systemDark, setSystemDark] = useState(() => typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true);
+  useEffect(() => {
+    if (!window.matchMedia) return undefined;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = e => setSystemDark(e.matches);
+    mq.addEventListener ? mq.addEventListener('change', onChange) : mq.addListener(onChange);
+    return () => { mq.removeEventListener ? mq.removeEventListener('change', onChange) : mq.removeListener(onChange); };
+  }, []);
+  // Fond d'écran personnel, gardé sur l'appareil. Thème et fond s'excluent :
+  // avec un fond, l'interface prend le ton de l'image (sombre ou claire) ; choisir un thème retire le fond.
+  const [wallpaper, setWallpaper] = useState(() => { try { return JSON.parse(localStorage.getItem('mc-wallpaper')) || null; } catch { return null; } });
+  const wallTone = wallpaper ? (wallpaper.tone || (typeof wallpaper.lum === 'number' ? (wallpaper.lum < 0.5 ? 'dark' : 'light') : 'dark')) : null;
+  const theme = wallTone || (themePref === 'auto' ? (systemDark ? 'dark' : 'light') : themePref);
+  // Barre d'état assortie au thème (icônes claires ou sombres) ; la connexion est toujours sombre.
+  useEffect(() => { setSystemBarsTheme(isAuthenticated ? theme : 'dark'); }, [theme, isAuthenticated]);
+  const chooseTheme = pref => {
+    setThemePref(pref); localStorage.setItem('themePref', pref); localStorage.setItem('theme', pref === 'auto' ? (systemDark ? 'dark' : 'light') : pref);
+    setWallpaper(null); localStorage.removeItem('mc-wallpaper');
+  };
+  const chooseWallpaper = w => {
+    setWallpaper(w);
+    try { if (w) localStorage.setItem('mc-wallpaper', JSON.stringify(w)); else localStorage.removeItem('mc-wallpaper'); }
+    catch { alert('Image trop lourde pour être gardée sur cet appareil. Essayez une image plus petite.'); }
+  };
+  // Mesure la luminosité du fond une fois, pour adapter le voile (photo claire en thème sombre, etc.).
+  useEffect(() => {
+    if (!wallpaper?.src || typeof wallpaper.spread === 'number') return undefined;
+    let alive = true;
+    measureLuminance(wallpaper.src).then(m => {
+      if (!alive) return;
+      const next = { ...wallpaper, lum: m?.lum ?? 0.5, spread: m?.spread ?? 0.2 };
+      setWallpaper(next);
+      try { localStorage.setItem('mc-wallpaper', JSON.stringify(next)); } catch { /* ignoré */ }
+    });
+    return () => { alive = false; };
+  }, [wallpaper]);
+  // Lecteur audio en îlot (reste ouvert d'une page à l'autre).
+  const [player, setPlayer] = useState(null);
+  // Retour haptique, toujours actif : une brève vibration à chaque bouton touché (Android).
+  useEffect(() => {
+    // iPhone (iOS 18) : pas de navigator.vibrate, mais un interrupteur natif caché donne un petit retour au toucher.
+    let iosSwitch = null;
+    if (!navigator.vibrate) {
+      const label = document.createElement('label'); label.setAttribute('aria-hidden', 'true');
+      label.style.cssText = 'position:fixed;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;left:-10px;top:-10px';
+      const input = document.createElement('input'); input.type = 'checkbox'; input.setAttribute('switch', ''); input.tabIndex = -1;
+      label.appendChild(input); document.body.appendChild(label); iosSwitch = label;
+    }
+    const onTap = e => {
+      if (!(e.target.closest && e.target.closest('button, [role="button"], a, .mc-launcher-item, .song-card, .hm-card'))) return;
+      try { if (navigator.vibrate) navigator.vibrate(15); else if (iosSwitch) iosSwitch.click(); } catch { /* ignoré */ }
+    };
+    document.addEventListener('click', onTap, true);
+    return () => { document.removeEventListener('click', onTap, true); if (iosSwitch) iosSwitch.remove(); };
+  }, []);
 
   // États pour les données
-  const [members, setMembers] = useState(isDemoMode ? Object.values(DEMO_ORGANIZATION.members) : []);
-  const [sessions, setSessions] = useState(isDemoMode ? Object.values(DEMO_ORGANIZATION.sessions) : []);
+  const members = snap.members;
+  const sessions = snap.sessions;
   const [selectedSession, setSelectedSession] = useState(null);
   const [selectedMember, setSelectedMember] = useState(null);
   const [showValidation, setShowValidation] = useState({ show: false, message: '' });
+  // Notifications : un seul interrupteur. Si l'appareil ne les permet pas, un message court l'explique.
+  const [notifOn, setNotifOn] = useState(() => localStorage.getItem('mc_notif') === '1' && typeof Notification !== 'undefined' && Notification.permission === 'granted');
+  const [notifMsg, setNotifMsg] = useState('');
+  useEffect(() => {
+    if (snap.status === 'signedOut') { setNotifOn(false); localStorage.removeItem('mc_notif'); return; }
+    if (snap.status !== 'ready' || localStorage.getItem('mc_notif') !== '1') return;
+    let alive = true;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) { setNotifOn(false); return; }
+    navigator.serviceWorker.getRegistration().then(registration => registration?.pushManager?.getSubscription()).then(subscription => {
+      if (!alive) return;
+      if (subscription) store.enablePushNotifications().then(() => { if (alive) setNotifOn(true); }).catch(() => { if (alive) setNotifOn(false); });
+      else { setNotifOn(false); localStorage.setItem('mc_notif', '0'); }
+    }).catch(() => { if (alive) setNotifOn(false); });
+    return () => { alive = false; };
+  }, [snap.status, snap.user?.uid]);
+  const [ownerBootstrapSecret, setOwnerBootstrapSecret] = useState('');
+  const [ownerBootstrapMsg, setOwnerBootstrapMsg] = useState('');
+  const [pwCurrent, setPwCurrent] = useState('');
+  const [pwNext, setPwNext] = useState('');
+  const [pwConfirm, setPwConfirm] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwMsg, setPwMsg] = useState('');
+  const [pwErr, setPwErr] = useState('');
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPwMsg(''); setPwErr('');
+    if (pwNext.length < 8) { setPwErr('Mot de passe de 8 caractères au moins.'); return; }
+    if (pwNext !== pwConfirm) { setPwErr('Les mots de passe ne correspondent pas.'); return; }
+    setPwBusy(true);
+    try {
+      await store.changePassword({ currentPassword: pwCurrent, newPassword: pwNext });
+      setPwCurrent(''); setPwNext(''); setPwConfirm('');
+      setPwMsg('Mot de passe mis à jour.');
+    } catch (error) {
+      setPwErr(error.message || 'Impossible de modifier le mot de passe.');
+    } finally {
+      setPwBusy(false);
+    }
+  };
+  const claimSuperAdmin = async () => {
+    setOwnerBootstrapMsg('');
+    try { await store.claimSuperAdmin(ownerBootstrapSecret); setOwnerBootstrapSecret(''); setOwnerBootstrapMsg('Votre compte est maintenant Super Administrateur.'); }
+    catch (error) { setOwnerBootstrapMsg(error.message || 'La promotion a échoué.'); }
+  };
+  const toggleNotifications = async () => {
+    setNotifMsg('');
+    const unavailable = 'Les notifications ne sont pas disponibles sur cet appareil pour le moment.';
+    if (notifOn) {
+      try { await store.disablePushNotifications(); setNotifOn(false); localStorage.setItem('mc_notif', '0'); }
+      catch (error) { setNotifMsg(error.message || 'Impossible de désactiver les notifications.'); }
+      return;
+    }
+    if (typeof Notification === 'undefined' || !window.isSecureContext) { setNotifMsg(unavailable); return; }
+    if (Notification.permission === 'denied') { setNotifMsg('Les notifications sont bloquées pour MyChord. Autorisez-les dans les réglages du navigateur, puis réessayez.'); return; }
+    let permission = Notification.permission;
+    try { if (permission !== 'granted') permission = await Notification.requestPermission(); } catch { permission = 'denied'; }
+    if (permission === 'granted') {
+      try { await store.enablePushNotifications(); setNotifOn(true); localStorage.setItem('mc_notif', '1'); }
+      catch (error) { setNotifMsg(error.message || unavailable); }
+    } else setNotifMsg(unavailable);
+  };
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
 
   // États pour nouvelle session
@@ -202,12 +264,17 @@ function App() {
   });
   const [attendances, setAttendances] = useState({});
   const [comments, setComments] = useState({});
+  // Pointage : « Absent » choisi, en attente de Justifié / Non justifié.
+  const [absentOpen, setAbsentOpen] = useState({});
+  // Séance existante en cours de pointage (null : création d'une nouvelle séance).
+  const [pointingSessionId, setPointingSessionId] = useState(null);
   const [punctuality, setPunctuality] = useState({}); // À l'heure ou En retard
 
   // États pour nouveau membre
   const [newMember, setNewMember] = useState({
     name: '',
     pupitre: 'Soprano',
+    section: '',
     phone: '',
     birthday: '',
     email: ''
@@ -224,7 +291,6 @@ function App() {
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [tempDisplayName, setTempDisplayName] = useState('');
   const [profileImage, setProfileImage] = useState(localStorage.getItem('user_profile_image') || null);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -233,299 +299,80 @@ function App() {
     return () => clearInterval(timer);
   }, []);
 
-  // ==========================================
-  // FONCTIONS - Synchronisation
-  // ==========================================
+  // Revenir en haut de page à chaque changement d'écran.
+  useEffect(() => { window.scrollTo(0, 0); }, [currentView]);
 
-  const handleSync = useCallback(async () => {
-    if (isDemoMode || !hasOrganization || !isOnline) return;
-
-    setIsSyncing(true);
-    try {
-      const result = await syncOfflineActions_fn(
-        { addMember: addMember_fn, updateMember: updateMember_fn, deleteMember: deleteMember_fn, createSession: createSession_fn, updateSession: updateSession_fn, deleteSession: deleteSession_fn, addSong: addSong_fn, updateSong: updateSong_fn, deleteSong: deleteSong_fn }
-      );
-
-      if (result.synced > 0 || result.success) {
-        console.log(`✅ ${result.synced || 0} actions synchronisées`);
-
-        // Nettoyer les données offline du localStorage après sync réussie
-        localStorage.removeItem('offline_members');
-        localStorage.removeItem('offline_sessions');
-
-        // Forcer une récupération des données fraîches depuis Firebase
-        if (isOnline) {
-          const orgRef = ref_fn(database, 'organization');
-          const snapshot = await get_fn(orgRef);
-          if (snapshot.exists()) {
-            const orgData = snapshot.val();
-            setOrganization(orgData);
-            setMembers(Object.values(orgData.members || {}));
-            setSessions(Object.values(orgData.sessions || {}));
-            cacheOrganization_fn('single_org', orgData);
-          }
-        }
-      }
-    } catch (error) {
-      console.error('Erreur synchronisation:', error);
-    } finally {
-      setIsSyncing(false);
-    }
-  }, [hasOrganization, isOnline]);
-
-  // Surveillance de l'authentification
+  // Android : le bouton retour ferme d'abord ce qui est ouvert, revient à l'accueil, puis quitte l'app.
+  const backState = useRef({});
+  backState.current = { currentView, selectedSession, selectedMember, moduleMenuOpen, fabPicker };
   useEffect(() => {
-    if (isDemoMode) return; // Skip in demo mode – state already set
-
-    // Timeout de sécurité pour le chargement (max 10s)
-    const loadingTimeout = setTimeout(() => {
-      if (loading) {
-        console.warn('⚠️ Initialisation Firebase prend trop de temps, forçage de l\'affichage');
-        setLoading(false);
-      }
-    }, 10000);
-
-    const unsubscribe = onAuthStateChanged_fn(auth, async (user) => {
-      try {
-        if (user) {
-          setIsAuthenticated(true);
-          setCurrentUser(user);
-          if (user.photoURL) setProfileImage(user.photoURL);
-
-          // Vérifier si l'utilisateur est en attente
-          try {
-            const pendingData = await checkUserPendingStatus_fn(user.uid);
-            if (pendingData) {
-              setIsPendingMember(true);
-              setRequestedPupitre(pendingData.pupitre || 'Non spécifié');
-              setLoading(false);
-              return;
-            } else {
-              setIsPendingMember(false);
-              setRequestedPupitre('');
-            }
-          } catch (pendingErr) {
-            console.error('Erreur vérification pending status:', pendingErr);
-          }
-
-          // Vérifier si l'utilisateur a une organisation
-          try {
-            const userRef = ref_fn(database, `users/${user.uid}/hasOrganization`);
-            const snapshot = await get_fn(userRef);
-            let hasOrg = snapshot.exists() && snapshot.val() === true;
-
-            // --- AUTO-DETECT / SELF-HEALING ---
-            if (!hasOrg) {
-              const adminRef = ref_fn(database, `organization/admins/${user.uid}`);
-              const adminSnapshot = await get_fn(adminRef);
-              if (adminSnapshot.exists()) {
-                console.log("🛠️ Auto-détection: Utilisateur trouvé dans la liste des admins. Réparation du compte...");
-                hasOrg = true;
-                set_fn(userRef, true);
-              }
-            }
-
-            // Forced single org: always has an org
-            setHasOrganization(true);
-
-            // Si en ligne et a une organisation, tenter une sync immédiate
-            if (hasOrg && navigator.onLine) {
-              handleSync();
-            }
-          } catch (dbError) {
-            console.error('Erreur lecture DB (init):', dbError);
-            const cachedOrg = getCachedOrganization_fn('single_org');
-            if (cachedOrg) {
-              setHasOrganization(true);
-            }
-          }
-        } else {
-          setIsAuthenticated(false);
-          setCurrentUser(null);
-          setHasOrganization(false);
-          setOrganization(null);
-          setIsPendingMember(false);
-          setRequestedPupitre('');
-        }
-      } catch (error) {
-        console.error('Erreur Auth Change:', error);
-      } finally {
-        setLoading(false);
-        clearTimeout(loadingTimeout);
-      }
-    });
-
-    return () => {
-      unsubscribe();
-      clearTimeout(loadingTimeout);
-    };
-  }, [handleSync, loading]);
-
-  // Surveillance du statut de connexion
-  useEffect(() => {
-    if (isDemoMode) return;
-    const unwatch = watchOnlineStatus_fn((online) => {
-      setIsOnline(online);
-
-      if (online && hasOrganization) {
-        // Synchroniser les actions offline quand on revient en ligne
-        handleSync();
-      }
-    });
-    return unwatch;
-  }, [hasOrganization, isOnline, handleSync]);
-
-  // Synchronisation en temps réel de l'organisation
-  useEffect(() => {
-    if (!hasOrganization || isDemoMode) return;
-
-    if (isOnline) {
-      // Mode online : écouter Firebase
-      const unsubscribe = subscribeToOrganization_fn((orgData) => {
-        if (orgData) {
-          setOrganization(orgData);
-
-          // Fusionner avec les données offline
-          const firebaseMembers = Object.values(orgData.members || {});
-          const offlineMembers = JSON.parse(localStorage.getItem('offline_members') || '[]');
-          const allMembers = [...firebaseMembers, ...offlineMembers.filter(m => m.id.startsWith('offline_'))];
-          setMembers(allMembers);
-
-          const firebaseSessions = Object.values(orgData.sessions || {});
-          const offlineSessions = JSON.parse(localStorage.getItem('offline_sessions') || '[]');
-          const allSessions = [...firebaseSessions, ...offlineSessions.filter(s => s.id.startsWith('offline_'))];
-          setSessions(allSessions);
-
-          // Mettre en cache pour le mode offline
-          cacheOrganization_fn('single_org', orgData);
-        } else {
-          setOrganization(prev => prev || { info: { name: "Grand Chœur Polyphonique de Bobo-Dioulasso" } });
-          setHasOrganization(true);
-          setMembers([]);
-          setSessions([]);
-        }
+    if (!window.Capacitor?.isNativePlatform?.()) return undefined;
+    let handle;
+    import('@capacitor/app').then(({ App: NativeApp }) => {
+      handle = NativeApp.addListener('backButton', () => {
+        const st = backState.current;
+        const modal = document.querySelector('.mc-sv, .mc-vd, .modal-overlay, .mc-fab-sheet-wrap');
+        if (modal) { modal.click(); return; }
+        if (st.selectedSession) { setSelectedSession(null); return; }
+        if (st.selectedMember) { setSelectedMember(null); return; }
+        if (st.moduleMenuOpen) { setModuleMenuOpen(false); return; }
+        if (st.currentView !== 'home') { setCurrentView('home'); return; }
+        NativeApp.exitApp();
       });
-      return unsubscribe;
-    } else {
-      // Mode offline : charger depuis le cache + localStorage
-      const cachedData = getCachedOrganization_fn('single_org');
-      if (cachedData) {
-        setOrganization(cachedData);
+    }).catch(() => {});
+    return () => { handle?.then?.(h => h.remove()); };
+  }, []);
 
-        // Charger membres : Firebase cache + offline
-        const firebaseMembers = Object.values(cachedData.members || {});
-        const offlineMembers = JSON.parse(localStorage.getItem('offline_members') || '[]');
-        setMembers([...firebaseMembers, ...offlineMembers]);
-
-        // Charger sessions : Firebase cache + offline
-        const firebaseSessions = Object.values(cachedData.sessions || {});
-        const offlineSessions = JSON.parse(localStorage.getItem('offline_sessions') || '[]');
-        setSessions([...firebaseSessions, ...offlineSessions]);
-      } else {
-        // Pas de cache : charger uniquement les données offline
-        const offlineMembers = JSON.parse(localStorage.getItem('offline_members') || '[]');
-        const offlineSessions = JSON.parse(localStorage.getItem('offline_sessions') || '[]');
-        setMembers(offlineMembers);
-        setSessions(offlineSessions);
-      }
-    }
-  }, [hasOrganization, isOnline]);
-
-  // Vérifier si l'utilisateur est owner
+  // Une modification refusée par le serveur (droits, format) s'affiche une fois.
   useEffect(() => {
-    if (isDemoMode) return; // Already set to true
-    const checkOwner = async () => {
-      if (hasOrganization && currentUser) {
-        const owner = await isUserOwner_fn(currentUser.uid);
-        setIsOwner(owner);
-      }
-    };
-    checkOwner();
-  }, [hasOrganization, currentUser]);
-
-  // Demander permission pour les notifications
-  useEffect(() => {
-    if (isDemoMode) return;
-    if (isAuthenticated && isOnline) {
-      requestNotificationPermission_fn();
-    }
-  }, [isAuthenticated, isOnline]);
-
-  // Écouter les notifications en temps réel
-  useEffect(() => {
-    if (isDemoMode) return;
-    if (isAuthenticated) {
-      const unsubscribe = onMessageListener_fn((payload) => {
-        console.log('Notification reçue:', payload);
-        if (payload.data?.type === 'new_session') {
-          // Les données sont déjà synchronisées via subscribeToOrganization
-        }
-      });
-      return unsubscribe;
-    }
-  }, [isAuthenticated, hasOrganization]);
-
+    if (!snap.lastError) return;
+    setShowValidation({ show: true, type: 'error', message: 'Modification refusée', detail: snap.lastError });
+    store.clearError();
+  }, [snap.lastError]);
 
   // ==========================================
   // FONCTIONS - Authentification
   // ==========================================
 
-  const handleAuthSuccess = () => {
-    setIsAuthenticated(true);
-  };
-
-
+  const handleAuthSuccess = () => {};
 
   const handleSignOut = async (noConfirm = false) => {
-    const confirm = noConfirm || window.confirm('Êtes-vous sûr de vouloir vous déconnecter ?');
-    if (confirm) {
-      try {
-        await signOut_fn();
-        setIsAuthenticated(false);
-        setCurrentUser(null);
-        setHasOrganization(false);
-        setOrganization(null);
-        setIsPendingMember(false);
-        setRequestedPupitre('');
-      } catch (error) {
-        alert('Erreur lors de la déconnexion: ' + error.message);
-      }
-    }
+    const confirm = noConfirm || window.confirm(isDemoMode ? 'Quitter la démonstration et revenir à la page de connexion ?' : 'Êtes-vous sûr de vouloir vous déconnecter ?');
+    if (!confirm) return;
+    // En démonstration, store.logout ramène à la vraie page de connexion.
+    try { await store.logout(); setCurrentView('home'); } catch (error) { setShowValidation({ show: true, type: 'error', message: 'Déconnexion impossible', detail: error.message }); }
   };
 
   const handleUpdateOrgName = async () => {
     if (!tempOrgName.trim()) return;
     try {
-      await updateOrganizationName_fn(tempOrgName);
+      await store.updateChoirName(tempOrgName.trim());
+      if (isDemoMode) localStorage.setItem('mc_demo_org_name', tempOrgName.trim());
       setIsEditingOrgName(false);
-      alert('Nom de l\'organisation mis à jour !');
+      setShowValidation({ show: true, message: 'Nom du chœur mis à jour' });
     } catch (error) {
-      alert(error.message);
+      setShowValidation({ show: true, type: 'error', message: 'Nom non enregistré', detail: error.message });
     }
   };
 
-  const handleDeleteOrg = async () => {
+  // Logo du chœur : image réduite, envoyée dans le stockage du chœur (gardée sur l'appareil en démo).
+  const handleOrgLogo = async (e) => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file) return;
     try {
-      await deleteOrganization_fn();
-      setShowValidation({ show: true, message: 'Organisation supprimée avec succès.', type: 'delete' });
-      window.location.reload(); // Recharger pour réinitialiser l'état global
+      const logo = await shrinkImage(file, 256, 'image/png');
+      await store.updateChoirLogo(logo);
     } catch (error) {
-      alert(error.message);
+      setShowValidation({ show: true, type: 'error', message: 'Logo non enregistré', detail: error.message });
     }
   };
 
+  // Le nom du compte se règle à l'inscription ; la photo reste sur l'appareil.
   const handleUpdateProfile = async () => {
     if (!tempDisplayName.trim()) return;
-    try {
-      await updateUserProfile_fn({
-        name: tempDisplayName,
-        photoURL: profileImage // Inclure la photo dans la sync Firebase
-      });
-      setIsEditingProfile(false);
-      alert('Profil mis à jour !');
-    } catch (error) {
-      alert(error.message);
-    }
+    localStorage.setItem(DISPLAY_NAME_KEY, tempDisplayName.trim());
+    setIsEditingProfile(false);
+    setShowValidation({ show: true, message: 'Profil mis à jour' });
   };
 
   const handleImageUpload = (e) => {
@@ -553,171 +400,57 @@ function App() {
   const handleAddMember = async (e) => {
     e.preventDefault();
     if (!newMember.name.trim()) {
-      alert('⚠️ Le nom du membre est obligatoire !');
+      setShowValidation({ show: true, type: 'error', message: 'Membre non ajouté', detail: 'Veuillez renseigner le nom du membre, s’il vous plaît.' });
       return;
     }
-
     try {
-      const memberWithId = {
-        ...newMember,
-        id: 'offline_' + Date.now(), // ID temporaire pour offline
-        createdAt: new Date().toISOString()
-      };
-
-      if (isDemoMode || isOnline) {
-        if (!isDemoMode) await addMember_fn(newMember);
-        // In demo: add directly to state
-        setMembers(prev => [...prev, { ...newMember, id: 'demo_' + Date.now(), createdAt: new Date().toISOString() }]);
-        setShowValidation({ show: true, message: 'Membre ajouté avec succès !' });
-      } else {
-        // Mode offline : ajouter immédiatement à la liste locale
-        setMembers([...members, memberWithId]);
-
-        // Sauvegarder dans localStorage
-        const offlineMembers = JSON.parse(localStorage.getItem('offline_members') || '[]');
-        offlineMembers.push(memberWithId);
-        localStorage.setItem('offline_members', JSON.stringify(offlineMembers));
-
-        // Ajouter à la queue pour sync future
-        addToOfflineQueue_fn({
-          type: 'ADD_MEMBER',
-          data: newMember,
-          tempId: memberWithId.id,
-          id: Date.now().toString()
-        });
-
-        setShowValidation({ show: true, message: 'Membre ajouté (sera synchronisé en ligne) !' });
-      }
-
-      // Réinitialiser le formulaire
-      setNewMember({
-        name: '',
-        pupitre: 'Soprano',
-        phone: '',
-        birthday: '',
-        email: ''
-      });
+      await store.addMember(newMember);
+      setShowValidation({ show: true, message: 'Membre ajouté', detail: isOnline ? '' : 'Il sera envoyé dès le retour de la connexion.' });
+      setNewMember({ name: '', pupitre: 'Soprano', section: '', phone: '', birthday: '', email: '' });
       setShowAddMemberModal(false);
     } catch (error) {
-      alert('❌ Erreur: ' + error.message);
+      setShowValidation({ show: true, type: 'error', message: 'Membre non ajouté', detail: error.message });
     }
   };
 
-  const handleUpdateMember = async (updatedMember) => {
+  const handleUpdateMember = async (memberChanges) => {
+    const { isEditing: _ignored, ...updatedMember } = memberChanges;
     try {
-      if (isOnline) {
-        await updateMember_fn(updatedMember.id, updatedMember);
-        alert('✅ Informations mises à jour !');
-      } else {
-        addToOfflineQueue_fn({
-          type: 'UPDATE_MEMBER',
-          memberId: updatedMember.id,
-          data: updatedMember,
-          id: Date.now().toString()
-        });
-        alert('✅ Modifications enregistrées (synchronisation en attente) !');
-      }
+      await store.updateMember(updatedMember.id, updatedMember);
       setSelectedMember(null);
+      setShowValidation({ show: true, message: 'Informations mises à jour' });
     } catch (error) {
-      alert('❌ Erreur: ' + error.message);
+      setShowValidation({ show: true, type: 'error', message: 'Modification non enregistrée', detail: error.message });
     }
   };
 
   const handleDeleteMember = async (memberId, memberName) => {
-    const confirm1 = window.confirm(
-      `⚠️ Êtes-vous sûr de vouloir supprimer "${memberName}" ?\n\nCette action est irréversible.`
-    );
-    if (!confirm1) return;
-
-    const confirm2 = window.confirm(
-      `⚠️⚠️ CONFIRMATION FINALE ⚠️⚠️\n\nVous êtes sur le point de supprimer définitivement "${memberName}".\n\nConfirmez-vous ?`
-    );
-    if (!confirm2) return;
-
+    if (!window.confirm(`Supprimer « ${memberName} » ?\n\nSes présences passées restent dans l’historique.`)) return;
     try {
-      if (isOnline) {
-        await deleteMember_fn(memberId);
-        setShowValidation({ show: true, message: `"${memberName}" a été supprimé.`, type: 'delete' });
-      } else {
-        addToOfflineQueue_fn({
-          type: 'DELETE_MEMBER',
-          memberId: memberId,
-          id: Date.now().toString()
-        });
-        setShowValidation({ show: true, message: `Suppression enregistrée (synchronisation en attente).`, type: 'delete' });
-      }
+      await store.deleteMember(memberId);
+      setShowValidation({ show: true, message: `« ${memberName} » a été supprimé.`, type: 'delete' });
     } catch (error) {
-      alert('❌ Erreur: ' + error.message);
+      setShowValidation({ show: true, type: 'error', message: 'Suppression impossible', detail: error.message });
     }
   };
 
   const handleApprovePending = async (pendingUid, pupitre) => {
     try {
-      if (isDemoMode) {
-        // En mode démo, ajouter directement le membre à l'état
-        const pendingMember = organization?.pendingMembers?.[pendingUid];
-        if (pendingMember) {
-          const newMember = {
-            id: 'demo_' + Date.now(),
-            name: pendingMember.name,
-            pupitre: pupitre,
-            email: pendingMember.email || '',
-            phone: '',
-            birthday: '',
-            createdAt: new Date().toISOString()
-          };
-          setMembers(prev => [...prev, newMember]);
-          
-          // Supprimer de pendingMembers de démo
-          const updatedPending = { ...organization.pendingMembers };
-          delete updatedPending[pendingUid];
-          setOrganization(prev => ({
-            ...prev,
-            pendingMembers: updatedPending
-          }));
-
-          setShowValidation({ show: true, message: `${pendingMember.name} a été validé avec succès !` });
-        }
-      } else {
-        if (!isOnline) {
-          alert("Désolé, la validation de membre nécessite une connexion Internet.");
-          return;
-        }
-        await approvePendingMember_fn(pendingUid, pupitre);
-        setShowValidation({ show: true, message: 'Membre validé avec succès !' });
-      }
+      const name = organization?.pendingMembers?.[pendingUid]?.name || 'Le membre';
+      await store.approvePending(pendingUid, pupitre);
+      setShowValidation({ show: true, message: `${name} a été validé` });
     } catch (error) {
-      alert('❌ Erreur: ' + error.message);
+      setShowValidation({ show: true, type: 'error', message: 'Validation impossible', detail: error.message });
     }
   };
 
   const handleRejectPending = async (pendingUid) => {
-    const confirm = window.confirm("Êtes-vous sûr de vouloir rejeter cette demande d'inscription ?");
-    if (!confirm) return;
-
+    if (!window.confirm('Rejeter cette demande d’inscription ?')) return;
     try {
-      if (isDemoMode) {
-        // Supprimer de pendingMembers de démo
-        const pendingMember = organization?.pendingMembers?.[pendingUid];
-        if (pendingMember) {
-          const updatedPending = { ...organization.pendingMembers };
-          delete updatedPending[pendingUid];
-          setOrganization(prev => ({
-            ...prev,
-            pendingMembers: updatedPending
-          }));
-          setShowValidation({ show: true, message: 'Demande rejetée.', type: 'delete' });
-        }
-      } else {
-        if (!isOnline) {
-          alert("Désolé, le rejet de demande nécessite une connexion Internet.");
-          return;
-        }
-        await rejectPendingMember_fn(pendingUid);
-        setShowValidation({ show: true, message: 'Demande rejetée.', type: 'delete' });
-      }
+      await store.rejectPending(pendingUid);
+      setShowValidation({ show: true, message: 'Demande rejetée.', type: 'delete' });
     } catch (error) {
-      alert('❌ Erreur: ' + error.message);
+      setShowValidation({ show: true, type: 'error', message: 'Rejet impossible', detail: error.message });
     }
   };
 
@@ -733,13 +466,55 @@ function App() {
   // FONCTIONS - Gestion des sessions
   // ==========================================
 
+  // Sections du chœur et section de l'utilisateur (sa fiche membre, retrouvée par email puis par prénom).
+  const normTxt = (v) => String(v || '').trim().toLowerCase();
+  // La fiche liée au compte (ou au même e-mail) fait foi. À défaut, la section demandée à l'inscription passe
+  // avant un rapprochement par prénom, qui peut tomber sur un homonyme de l'autre ville.
+  const linkedMember = members.find(m => currentUser?.memberId && m.id === currentUser.memberId)
+    || members.find(m => currentUser?.email && normTxt(m.email) === normTxt(currentUser.email));
+  const myMember = linkedMember
+    || members.find(m => { const f = normTxt((currentUser?.displayName || '').split(/\s+/)[0]); return f && normTxt(m.name).split(/\s+/).includes(f); });
+  const roleSectionId = currentUser?.roles?.find(role => role.role_id === 'chef')?.section_id;
+  const roleSection = roleSectionId === 'bobo' ? 'Bobo-Dioulasso' : roleSectionId === 'ouaga' ? 'Ouagadougou' : '';
+  const mySection = linkedMember?.section || roleSection || currentUser?.section || myMember?.section || '';
+  // Rôle affiché dans « Mon compte » : le plus élevé des rôles reçus (le chef de pupitre n'est pas « Membre »).
+  const myRoleIds = (currentUser?.roles || []).map(role => role.role_id || role.role);
+  const myChefRole = currentUser?.roles?.find(role => (role.role_id || role.role) === 'chef');
+  const myRoleLabel = myRoleIds.includes('bureau') ? 'Bureau' : myRoleIds.includes('maitre') ? 'Maître de chœur'
+    : myChefRole ? `Chef de pupitre${PUPITRE_NAMES[myChefRole.pupitre_id || myChefRole.pupitre] ? ` (${PUPITRE_NAMES[myChefRole.pupitre_id || myChefRole.pupitre]})` : ''}`
+      : snap.isAdmin ? 'Administrateur' : 'Membre';
+  // Droit de pointer : partout (attendance.edit) ou seulement dans sa section (chef de pupitre).
+  const canPointAll = !!snap.can?.('attendance.edit');
+  const canPoint = canPointAll || !!snap.can?.('attendance.edit:section');
+  const pointingSession = pointingSessionId ? sessions.find(session => session.id === pointingSessionId) : null;
+  // Section d'une séance : celle du créateur ; à défaut (responsable sans fiche), celle choisie dans le formulaire.
+  const newSessionSection = mySection || newSession.section || '';
+  // Le pointage porte sur les membres validés de la section de la séance ; un chef ne pointe que la sienne.
+  const pointMembers = members.filter(m => {
+    if (m.active === false) return false;
+    if (pointingSession) {
+      if (pointingSession.section && m.section !== pointingSession.section) return false;
+      return canPointAll || !mySection || m.section === mySection;
+    }
+    return !newSessionSection || m.section === newSessionSection;
+  });
+  const canPointSession = (session) => canPoint && (canPointAll || !session.section || !mySection || session.section === mySection);
+  // Les inscrits en attente comptent parmi les membres, sans être pointés.
+  const pendingAsMembers = Object.entries(organization?.pendingMembers || {}).map(([key, p]) => ({
+    id: `pending_${p.uid || key}`, pendingId: p.uid || key, name: p.name, email: p.email, pupitre: p.pupitre, section: p.section, phone: p.phone, pending: true,
+  }));
+  const allMembers = [...members, ...pendingAsMembers];
+
   const startNewSession = () => {
     if (!isAdmin) {
       alert("vous n'êtes pas autorisé à effectuer cette action.");
       return;
     }
+    setMissing({ fields: [], members: [] });
+    setPointingSessionId(null);
     setCurrentView('newSession');
     setNewSession({
+      section: '',
       activityName: '',
       date: new Date().toISOString().split('T')[0],
       startTime: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
@@ -748,12 +523,47 @@ function App() {
     });
 
     const initialAttendances = {};
-    members.forEach(member => {
+    members.filter(m => m.active !== false && (!mySection || m.section === mySection)).forEach(member => {
       initialAttendances[member.id] = null;
     });
     setAttendances(initialAttendances);
     setComments({});
     setPunctuality({});
+    setAbsentOpen({});
+  };
+
+  // Pointer une séance déjà créée : utile au chef de pupitre, qui ne crée pas de séance,
+  // et à qui veut compléter ou corriger un pointage. La séance elle-même n'est pas modifiée.
+  const startPointing = async (session) => {
+    if (!canPointSession(session)) {
+      alert("vous n'êtes pas autorisé à effectuer cette action.");
+      return;
+    }
+    // Partir du pointage le plus récent : un autre appareil (un chef, le bureau) a pu pointer entre-temps.
+    if (isOnline) { try { await store.sync(); } catch { /* le cache local reste utilisable */ } }
+    const fresh = store.getSnapshot().sessions.find(item => item.id === session.id) || session;
+    setMissing({ fields: [], members: [] });
+    setPointingSessionId(session.id);
+    setAttendances({ ...(fresh.attendances || {}) });
+    setComments({ ...(fresh.comments || {}) });
+    setPunctuality({ ...(fresh.punctuality || {}) });
+    setAbsentOpen({});
+    setSelectedSession(null);
+    setCurrentView('newSession');
+  };
+
+  const leaveSessionForm = () => {
+    const back = pointingSessionId ? 'history' : 'home';
+    setPointingSessionId(null);
+    setCurrentView(back);
+  };
+
+  const handleNewSessionSection = (section) => {
+    setNewSession(prev => ({ ...prev, section }));
+    const next = {};
+    members.filter(m => m.active !== false && (!section || m.section === section)).forEach(member => { next[member.id] = attendances[member.id] ?? null; });
+    setAttendances(next);
+    setMissing(m => ({ ...m, members: [] }));
   };
 
   const handleAttendanceChange = (memberId, status) => {
@@ -769,7 +579,7 @@ function App() {
       // Default punctuality to 'on_time' when marked present
       setPunctuality(prev => ({ ...prev, [memberId]: 'on_time' }));
     }
-    if (status === 'present') {
+    if (status !== 'justified') {
       setComments(prev => {
         const newComments = { ...prev };
         delete newComments[memberId];
@@ -782,26 +592,64 @@ function App() {
     setPunctuality(prev => ({ ...prev, [memberId]: status }));
   };
 
+  // Champs manquants signalés en rouge dans le formulaire de séance (effacés dès qu'on corrige).
+  const [missing, setMissing] = useState({ fields: [], members: [] });
+  const isMissing = key => missing.fields.includes(key);
+  // Une fois la croix de refus refermée, l'écran revient sur le premier champ oublié, centré.
+  // Défilement doux d'abord ; s'il n'a pas abouti (certaines WebView l'ignorent), saut direct.
+  const revealMissing = () => {
+    const el = document.querySelector('.session-view .mc-missing');
+    if (!el) return;
+    let box = el.parentElement;
+    while (box && box !== document.body && !(box.scrollHeight > box.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    const isRoot = !box || box === document.body;
+    const scroller = isRoot ? (document.scrollingElement || document.documentElement) : box;
+    const viewTop = isRoot ? 0 : scroller.getBoundingClientRect().top;
+    const viewHeight = isRoot ? window.innerHeight : scroller.clientHeight;
+    const rect = el.getBoundingClientRect();
+    const target = Math.max(0, scroller.scrollTop + rect.top - viewTop - Math.max(90, (viewHeight - rect.height) / 2));
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    scroller.scrollTo({ top: target, behavior: reduce ? 'auto' : 'smooth' });
+    setTimeout(() => {
+      const top = el.getBoundingClientRect().top - viewTop;
+      if (top < 40 || top > viewHeight - 100) scroller.scrollTo({ top: target, behavior: 'auto' });
+    }, 900);
+  };
   const handleSaveSession = async () => {
-    // Validations
-    if (!newSession.activityName || newSession.activityName.trim() === '') {
-      alert('⚠️ Le nom de l\'activité est obligatoire !');
+    if (pointingSession) {
+      const unmarkedPoint = pointMembers.filter(member => !attendances[member.id]);
+      if (unmarkedPoint.length) {
+        setMissing({ fields: [], members: unmarkedPoint.map(m => m.id) });
+        setShowValidation({ show: true, type: 'error', message: 'Pointage non enregistré', detail: `Veuillez renseigner ${unmarkedPoint.length === 1 ? 'la présence d’un membre' : `la présence de ${unmarkedPoint.length} membres`}, s’il vous plaît.`, after: revealMissing });
+        return;
+      }
+      setMissing({ fields: [], members: [] });
+      const ids = pointMembers.map(m => m.id);
+      const pick = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => ids.includes(k)));
+      try {
+        await store.setSessionAttendance(pointingSession.id, { attendances: pick(attendances), punctuality: pick(punctuality), comments: pick(comments), memberIds: ids });
+        setShowValidation({ show: true, message: 'Pointage enregistré', detail: isOnline ? '' : 'Il sera envoyé dès le retour de la connexion.' });
+        setPointingSessionId(null);
+        setCurrentView('history');
+      } catch (error) {
+        setShowValidation({ show: true, type: 'error', message: 'Pointage non enregistré', detail: error.message });
+      }
       return;
     }
-    if (!newSession.location || newSession.location.trim() === '') {
-      alert('⚠️ Le lieu est obligatoire !');
+    const fields = [];
+    if (!newSession.activityName?.trim()) fields.push(['activity', 'le type d’activité']);
+    if (!newSession.startTime?.trim()) fields.push(['start', 'l’heure de début']);
+    if (!newSession.location?.trim()) fields.push(['place', 'le lieu']);
+    const unmarked = pointMembers.filter(member => attendances[member.id] === null || attendances[member.id] === undefined);
+    if (fields.length || unmarked.length) {
+      setMissing({ fields: fields.map(f => f[0]), members: unmarked.map(m => m.id) });
+      const parts = fields.map(f => f[1]);
+      if (unmarked.length) parts.push(unmarked.length === 1 ? 'la présence d’un membre' : `la présence de ${unmarked.length} membres`);
+      const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}` : parts[0];
+      setShowValidation({ show: true, type: 'error', message: 'Séance non enregistrée', detail: `Veuillez renseigner ${list}, s’il vous plaît.`, after: revealMissing });
       return;
     }
-    if (!newSession.startTime || newSession.startTime.trim() === '') {
-      alert('⚠️ L\'heure de début est obligatoire !');
-      return;
-    }
-
-    const allAttendancesMarked = members.every(member => attendances[member.id] !== null);
-    if (!allAttendancesMarked) {
-      alert('⚠️ Vous devez cocher une case pour CHAQUE membre !');
-      return;
-    }
+    setMissing({ fields: [], members: [] });
 
     let endTime = newSession.endTime;
     if (!endTime && newSession.startTime) {
@@ -819,52 +667,14 @@ function App() {
     };
 
     try {
-      if (isDemoMode || isOnline) {
-        // Demo mode: save locally; online mode: save to Firebase
-        const sessionWithId = {
-          ...sessionData,
-          id: (isDemoMode ? 'demo_' : 'sess_') + Date.now(),
-          createdBy: currentUser?.uid || 'demo_user',
-          createdByName: currentUser?.displayName || 'Démo',
-          createdAt: new Date().toISOString()
-        };
-        if (!isDemoMode) {
-          const result = await createSession_fn(sessionData);
-          await notifyNewSession_fn(result.session);
-        } else {
-          setSessions(prev => [...prev, sessionWithId]);
-        }
-        setShowValidation({ show: true, message: 'Session enregistrée avec succès !' });
-      } else {
-        // Mode offline : ajouter immédiatement à la liste locale
-        const sessionWithId = {
-          ...sessionData,
-          id: 'offline_' + Date.now(),
-          createdBy: currentUser?.uid || 'offline_user',
-          createdByName: currentUser?.displayName || 'Offline User',
-          createdAt: new Date().toISOString()
-        };
-
-        setSessions([...sessions, sessionWithId]);
-
-        // Sauvegarder dans localStorage
-        const offlineSessions = JSON.parse(localStorage.getItem('offline_sessions') || '[]');
-        offlineSessions.push(sessionWithId);
-        localStorage.setItem('offline_sessions', JSON.stringify(offlineSessions));
-
-        // Ajouter à la queue
-        addToOfflineQueue_fn({
-          type: 'CREATE_SESSION',
-          data: sessionData,
-          tempId: sessionWithId.id,
-          id: Date.now().toString()
-        });
-
-        setShowValidation({ show: true, message: 'Session enregistrée (sera synchronisée en ligne) !' });
-      }
+      const { section: _chosen, ...sessionFields } = sessionData;
+      const pointedIds = new Set(pointMembers.map(m => m.id));
+      const onlyPointed = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => pointedIds.has(k)));
+      await store.createSession({ ...sessionFields, attendances: onlyPointed(attendances), comments: onlyPointed(comments), punctuality: onlyPointed(punctuality), section: newSessionSection });
+      setShowValidation({ show: true, message: 'Séance enregistrée', detail: isOnline ? '' : 'Elle sera envoyée dès le retour de la connexion.' });
       setCurrentView('home');
     } catch (error) {
-      alert('❌ Erreur: ' + error.message);
+      setShowValidation({ show: true, type: 'error', message: 'Séance non enregistrée', detail: error.message });
     }
   };
 
@@ -880,344 +690,41 @@ function App() {
   // FONCTIONS - Thème et Répertoire
   // ==========================================
 
-  const toggleTheme = () => {
-    const newTheme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(newTheme);
-    localStorage.setItem('theme', newTheme);
-  };
 
-  const handleAddSong = async (songData) => {
-    try {
-      // Update local org state (demo: only local; online: Firebase will sync back)
-      const tempId = songData.id || ('song_' + Date.now());
-      const currentRepertoire = organization?.repertoire || {};
-      const updatedRepertoire = { ...currentRepertoire, [tempId]: { ...songData, id: tempId } };
-      const updatedOrg = { ...organization, repertoire: updatedRepertoire };
-      setOrganization(updatedOrg);
-
-      if (!isDemoMode && isOnline) {
-        await addSong_fn(songData);
-      } else if (!isDemoMode) {
-        cacheOrganization_fn('single_org', updatedOrg);
-        addToOfflineQueue_fn({ type: 'ADD_SONG', data: songData, tempId, id: Date.now().toString() });
-        alert('✅ Chant enregistré hors-ligne (sera synchronisé) !');
-      }
-    } catch (err) {
-      alert('Erreur lors de l\'ajout du chant : ' + err.message);
-    }
-  };
-
-  const handleUpdateSong = async (songId, songData) => {
-    try {
-      const currentRepertoire = organization?.repertoire || {};
-      const updatedRepertoire = { ...currentRepertoire, [songId]: songData };
-      const updatedOrg = { ...organization, repertoire: updatedRepertoire };
-      setOrganization(updatedOrg);
-
-      if (!isDemoMode && isOnline) {
-        await updateSong_fn(songId, songData);
-      } else if (!isDemoMode) {
-        cacheOrganization_fn('single_org', updatedOrg);
-        addToOfflineQueue_fn({ type: 'UPDATE_SONG', songId, data: songData, id: Date.now().toString() });
-        alert('✅ Modification enregistrée hors-ligne (sera synchronisée) !');
-      }
-    } catch (err) {
-      alert('Erreur lors de la modification : ' + err.message);
-    }
-  };
-
-  const handleDeleteSong = async (songId, songData) => {
-    try {
-      const currentRepertoire = organization?.repertoire || {};
-      const updatedRepertoire = { ...currentRepertoire };
-      delete updatedRepertoire[songId];
-      const updatedOrg = { ...organization, repertoire: updatedRepertoire };
-      setOrganization(updatedOrg);
-
-      if (!isDemoMode && isOnline) {
-        await deleteSong_fn(songId, songData);
-      } else if (!isDemoMode) {
-        cacheOrganization_fn('single_org', updatedOrg);
-        addToOfflineQueue_fn({ type: 'DELETE_SONG', songId, data: songData, id: Date.now().toString() });
-        setShowValidation({ show: true, message: 'Suppression enregistrée hors-ligne (sera synchronisée) !', type: 'delete' });
-      }
-    } catch (err) {
-      alert('Erreur lors de la suppression : ' + err.message);
-    }
-  };
-
-  const handleUploadBackground = async (themeType, file) => {
-    if (!file) return;
-    if (isDemoMode) { alert('⚠️ Fond d\'écran non disponible en mode démo.'); return; }
-    try {
-      const url = await uploadCustomBackground_fn(themeType, file);
-      alert(`✅ Fond d'écran ${themeType === 'dark' ? 'sombre' : 'clair'} mis à jour !`);
-      return url;
-    } catch (error) {
-      alert('Erreur lors du téléversement : ' + error.message);
-    }
-  };
-
-  const handleRemoveBackground = async (themeType) => {
-    const confirm = window.confirm(`Supprimer le fond d'écran personnalisé (${themeType === 'dark' ? 'sombre' : 'clair'}) ?`);
-    if (!confirm) return;
-    if (isDemoMode) { alert('⚠️ Non disponible en mode démo.'); return; }
-    try {
-      await removeCustomBackground_fn(themeType);
-      setShowValidation({ show: true, message: `Fond d'écran ${themeType === 'dark' ? 'sombre' : 'clair'} supprimé !`, type: 'delete' });
-    } catch (error) {
-      alert('Erreur lors de la suppression : ' + error.message);
-    }
-  };
+  // Le formulaire de chant (RepertoireView) affiche lui-même la pastille de validation ou d'erreur.
+  const handleAddSong = (songData) => store.addSong(songData);
+  const handleUpdateSong = (songId, songData) => store.updateSong(songId, songData);
+  const handleDeleteSong = (songId) => store.deleteSong(songId);
+  const handleSaveInformation = (item) => store.saveInformation(item);
+  const handleDeleteInformation = (itemId) => store.deleteInformation(itemId);
 
   // ==========================================
   // FONCTIONS - Export
   // ==========================================
 
-  const exportToExcel = () => {
-    const data = [];
+  const orgDisplayName = organization?.info?.name || 'Grand Chœur Polyphonique';
 
-    data.push(['Historique des présences - ' + (organization?.info?.name || 'Grand Chœur Polyphonique de Bobo-Dioulasso')]);
-    data.push([]);
-
-    sessions.forEach(session => {
-      data.push([
-        `Activité: ${session.activityName}`,
-        `Date: ${session.date}`,
-        `Heure: ${session.startTime} - ${session.endTime}`,
-        `Lieu: ${session.location}`
-      ]);
-      data.push(['Nom', 'Pupitre', 'Statut', 'Ponctualité', 'Commentaire']);
-
-      members.forEach(member => {
-        const status = session.attendances?.[member.id];
-        const statusText = status === 'present' ? 'Présent' :
-          status === 'justified' ? 'Absent justifié' :
-            status === 'unjustified' ? 'Absent non justifié' : 'Non renseigné';
-
-        const punctuality = session.punctuality?.[member.id];
-        const punctualityText = status === 'present' ?
-          (punctuality === 'late' ? 'En retard' : 'À l\'heure') : '';
-
-        const comment = session.comments?.[member.id] || '';
-
-        data.push([member.name, member.pupitre, statusText, punctualityText, comment]);
-      });
-
-      data.push([]);
+  // Exports Excel et PDF : une séance, une période ou tout l'historique (voir exports.js et ExportSheet).
+  const exportSheet = useSheet();
+  const runExport = async (format, list, periodLabel) => {
+    const single = list.length === 1 && periodLabel === 'la séance';
+    // Module chargé au premier export : jsPDF et SheetJS ne pèsent pas sur le démarrage.
+    const { exportAttendance } = await import('./exports');
+    const result = await exportAttendance({
+      format,
+      sessions: list,
+      members,
+      orgName: orgDisplayName,
+      orgLogo: organization?.info?.logo || '',
+      title: single ? (list[0].activityName || 'Séance') : 'Historique des présences',
+      periodLabel: single ? formatLongDate(list[0]) : periodLabel,
+      fileStem: single ? `${list[0].activityName || 'seance'}_${list[0].date || ''}` : `presences_${periodLabel}`,
     });
-
-    data.push(['STATISTIQUES GLOBALES']);
-    data.push([]);
-    data.push(['Membre', 'Pupitre', 'Taux', 'Présences', 'Absences just.', 'Absences non just.']);
-
-    members.forEach(member => {
-      let present = 0, justified = 0, unjustified = 0;
-
-      sessions.forEach(session => {
-        const status = session.attendances?.[member.id];
-        if (status === 'present') present++;
-        else if (status === 'justified') justified++;
-        else if (status === 'unjustified') unjustified++;
-      });
-
-      const total = present + justified + unjustified;
-      const rate = total > 0 ? ((present / total) * 100).toFixed(1) + '%' : 'N/A';
-
-      data.push([member.name, member.pupitre, rate, present, justified, unjustified]);
-    });
-
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Présences');
-    XLSX.writeFile(wb, `presences_${organization?.info?.name}_${new Date().toISOString().split('T')[0]}.xlsx`);
+    setShowValidation({ show: true, message: result.message, detail: result.detail });
   };
-
-  const exportToPDF = () => {
-    const orgName = organization?.info?.name || 'Grand Chœur Polyphonique de Bobo-Dioulasso';
-    let htmlContent = `
-      <html>
-      <head>
-        <meta charset="utf-8">
-        <title>Historique - ${orgName}</title>
-        <style>
-          body { font-family: Arial; margin: 20px; background: #2a2a2a; color: #e5e5e5; }
-          h1 { color: #00d4ff; text-align: center; }
-          h2 { color: #6b5dd3; margin-top: 30px; border-bottom: 2px solid #6b5dd3; padding-bottom: 5px; }
-          table { width: 100%; border-collapse: collapse; margin: 20px 0; }
-          th, td { padding: 10px; text-align: left; border: 1px solid #555; }
-          th { background: linear-gradient(135deg, #6b5dd3 0%, #00d4ff 100%); color: white; }
-          .session-header { background-color: #3a3a3a; padding: 10px; margin: 20px 0; border-left: 4px solid #00d4ff; }
-          .present { color: #059669; font-weight: bold; }
-          .justified { color: #f59e0b; font-weight: bold; }
-          .unjustified { color: #ef4444; font-weight: bold; }
-        </style>
-      </head>
-      <body>
-        <h1>Historique des présences - ${orgName}</h1>
-    `;
-
-    sessions.forEach(session => {
-      htmlContent += `
-        <div class="session-header">
-          <h3>${session.activityName}</h3>
-          <p><strong>Date:</strong> ${session.date} | <strong>Heure:</strong> ${session.startTime} - ${session.endTime} | <strong>Lieu:</strong> ${session.location}</p>
-        </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Nom</th>
-              <th>Pupitre</th>
-              <th>Statut</th>
-              <th>Commentaire</th>
-            </tr>
-          </thead>
-          <tbody>
-      `;
-
-      members.forEach(member => {
-        const status = session.attendances?.[member.id];
-        let statusText = 'Non renseigné';
-        let statusClass = '';
-
-        if (status === 'present') {
-          const punctuality = session.punctuality?.[member.id];
-          statusText = punctuality === 'late' ? 'Présent (En retard)' : 'Présent (À l\'heure)';
-          statusClass = 'present';
-        } else if (status === 'justified') {
-          statusText = 'Absent justifié';
-          statusClass = 'justified';
-        } else if (status === 'unjustified') {
-          statusText = 'Absent non justifié';
-          statusClass = 'unjustified';
-        }
-
-        const comment = session.comments?.[member.id] || '';
-
-        htmlContent += `
-          <tr>
-            <td>${member.name}</td>
-            <td>${member.pupitre}</td>
-            <td class="${statusClass}">${statusText}</td>
-            <td>${comment}</td>
-          </tr>
-        `;
-      });
-
-      htmlContent += `
-          </tbody>
-        </table>
-      `;
-    });
-
-    htmlContent += `
-      <h2>STATISTIQUES GLOBALES</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Membre</th>
-            <th>Pupitre</th>
-            <th>Taux</th>
-            <th>Présences</th>
-            <th>Abs. Just.</th>
-            <th>Abs. Non Just.</th>
-          </tr>
-        </thead>
-        <tbody>
-    `;
-
-    members.forEach(member => {
-      let present = 0, justified = 0, unjustified = 0;
-
-      sessions.forEach(session => {
-        const status = session.attendances?.[member.id];
-        if (status === 'present') present++;
-        else if (status === 'justified') justified++;
-        else if (status === 'unjustified') unjustified++;
-      });
-
-      const total = present + justified + unjustified;
-      const rate = total > 0 ? ((present / total) * 100).toFixed(1) + '%' : 'N/A';
-
-      htmlContent += `
-        <tr>
-          <td>${member.name}</td>
-          <td>${member.pupitre}</td>
-          <td>${rate}</td>
-          <td>${present}</td>
-          <td>${justified}</td>
-          <td>${unjustified}</td>
-        </tr>
-      `;
-    });
-
-    htmlContent += `
-        </tbody>
-      </table>
-      </body>
-      </html>
-    `;
-
-    const printWindow = window.open('', '_blank');
-    printWindow.document.write(htmlContent);
-    printWindow.document.close();
-
-    setTimeout(() => {
-      printWindow.print();
-    }, 250);
-  };
-
-  // ==========================================
-  // FONCTIONS - Statistiques
-  // ==========================================
-
-  const getStats = () => {
-    const stats = {
-      totalSessions: sessions.length,
-      byPupitre: {},
-      allMembers: []
-    };
-
-    PUPITRES.forEach(pupitre => {
-      const pupitreMembers = members.filter(m => m.pupitre === pupitre);
-      let totalPresent = 0;
-      let totalPossible = pupitreMembers.length * sessions.length;
-
-      sessions.forEach(session => {
-        pupitreMembers.forEach(member => {
-          if (session.attendances?.[member.id] === 'present') {
-            totalPresent++;
-          }
-        });
-      });
-
-      stats.byPupitre[pupitre] = totalPossible > 0 ? ((totalPresent / totalPossible) * 100).toFixed(1) : 0;
-    });
-
-    const memberStats = members.map(member => {
-      let present = 0;
-      let total = 0;
-
-      sessions.forEach(session => {
-        const status = session.attendances?.[member.id];
-        if (status) {
-          total++;
-          if (status === 'present') present++;
-        }
-      });
-
-      return {
-        name: member.name,
-        pupitre: member.pupitre,
-        rate: total > 0 ? parseFloat(((present / total) * 100).toFixed(1)) : 0,
-        present,
-        total
-      };
-    });
-
-    stats.allMembers = memberStats.sort((a, b) => b.rate - a.rate);
-
-    return stats;
+  const exportOneSession = async (format, session) => {
+    try { await runExport(format, [session], 'la séance'); }
+    catch (error) { setShowValidation({ show: true, type: 'error', message: 'Export impossible', detail: error?.message || '' }); }
   };
 
   // ==========================================
@@ -1233,22 +740,264 @@ function App() {
     return name.substring(0, 2).toUpperCase();
   };
 
-  const isAdmin = isOwner || (organization?.admins?.[currentUser?.uid]?.role === 'admin');
+  const isAdmin = snap.isAdmin;
 
-  const pendingMembersList = organization?.pendingMembers
-    ? Object.values(organization.pendingMembers)
-    : [];
+  const pendingMembersList = useMemo(() => (organization?.pendingMembers ? Object.values(organization.pendingMembers) : []), [organization?.pendingMembers]);
+  // Cloche de l'en-tête : alertes non lues, calculées comme sur la page Alertes.
+  const unreadAlerts = useUnreadAlertCount({
+    sessions, members, pendingMembers: pendingMembersList, isAdmin,
+    canViewAttendance: snap.can?.('attendance.read'), userId: snap.user?.uid, onLoadReads: store.loadAlertReads,
+  });
 
   // Custom background URL for current theme
-  const customBgUrl = organization?.info?.[`customBg_${theme}`];
+  const customBgUrl = wallpaper?.src || organization?.info?.[`customBg_${theme}`];
+  // Voile adapté : plus dense quand l'image contraste avec le thème, renforcé en haut et en bas.
+  // L'interface a déjà le ton de l'image : voile léger, un peu plus dense si l'image est très contrastée.
+  const wallSpread = typeof wallpaper?.spread === 'number' ? wallpaper.spread : 0.2;
+  const veilA = Math.min(0.4, 0.12 + 0.45 * Math.max(0, wallSpread - 0.1));
+  const veilRgb = theme === 'dark' ? '14, 14, 16' : '246, 246, 248';
+  const veilAt = d => `rgba(${veilRgb}, ${Math.min(0.94, veilA + d).toFixed(2)})`;
+  const wallStyle = customBgUrl ? {
+    // Adresse absolue : une url() dans une variable CSS se lit depuis la feuille de style.
+    '--wall-img': `url("${/^(data:|https?:)/i.test(customBgUrl) ? customBgUrl : new URL(customBgUrl, document.baseURI).href}")`,
+    '--wall-veil': `linear-gradient(180deg, ${veilAt(0.22)} 0%, ${veilAt(0)} 18%, ${veilAt(0)} 78%, ${veilAt(0.2)} 100%)`,
+  } : undefined;
 
-  const timeString = currentTime.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  const dateString = currentTime.toLocaleDateString('fr-FR', {
-    weekday: 'short',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric'
-  });
+  const greeting = (() => { const h = currentTime.getHours(); if (h >= 5 && h < 12) return 'Bonjour'; if (h >= 12 && h < 18) return 'Bon après-midi'; if (h >= 18 && h < 22) return 'Bonsoir'; return 'Bonne nuit'; })();
+
+  // Ouvre l'écran concerné par une alerte.
+  const handleAlertNavigate = (target) => {
+    if (!target) return;
+    if (target.type === 'session') setSelectedSession(target.session);
+    else if (target.type === 'member') setSelectedMember({ ...target.member, isEditing: false });
+    else if (target.type === 'settings') { setSettingsPanel(target.panel); setCurrentView('settings'); }
+    else if (target.type === 'view') setCurrentView(target.view);
+  };
+
+  const handleDeleteSession = async (session) => {
+    if (!isAdmin) return;
+    if (!window.confirm(`Supprimer la séance « ${session.activityName || 'sans titre'} » du ${session.date} ?\n\nCette action est irréversible.`)) return;
+    try {
+      await store.deleteSession(session.id);
+      setSelectedSession(null);
+      setShowValidation({ show: true, message: 'Séance supprimée.', type: 'delete' });
+    } catch (error) {
+      setShowValidation({ show: true, type: 'error', message: 'Suppression impossible', detail: error.message });
+    }
+  };
+
+  const firstName = (() => {
+    const raw = (currentUser?.displayName || '').trim().split(/\s+/)[0] || '';
+    return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '';
+  })();
+
+
+  // Accueil : présence globale, ponctualité (à l'heure / présents), séances où l'utilisateur a été pointé présent.
+  const homeStats = (() => {
+    let present = 0, recorded = 0, onTime = 0;
+    sessions.forEach(session => { const c = sessionCounts(session); present += c.present; recorded += c.recorded; onTime += c.onTime; });
+    const norm = (v) => String(v || '').trim().toLowerCase();
+    const me = members.find(m => (currentUser?.email && norm(m.email) === norm(currentUser.email)))
+      || members.find(m => firstName && norm(m.name).split(/\s+/).includes(norm(firstName)));
+    return {
+      presence: recorded ? Math.round(present / recorded * 100) : null,
+      punctuality: present ? Math.round(onTime / present * 100) : null,
+      attended: me ? sessions.filter(session => session.attendances?.[me.id] === 'present').length : null,
+    };
+  })();
+
+
+  const fabActions = fabActionsFor(isAdmin);
+  const fabAction = fabActions.some(a => a.id === fabPick) ? fabPick : defaultFabAction(isAdmin);
+  const fabMeta = FAB_ACTIONS.find(a => a.id === fabAction);
+  const chooseFab = id => { setFabPick(id); localStorage.setItem('mc_fab_action', id); };
+  const runFab = () => {
+    setModuleMenuOpen(false);
+    switch (fabAction) {
+      case 'session': startNewSession(); break;
+      case 'song': setCurrentView('repertoire'); setRepIntent({ type: 'add', id: Date.now() }); break;
+      case 'member': setNewMember(m => ({ ...m, section: m.section || mySection || SECTIONS[0] })); setCurrentView('members'); setShowAddMemberModal(true); break;
+      case 'search': setCurrentView('repertoire'); setRepIntent({ type: 'search', id: Date.now() }); break;
+      case 'history': setCurrentView('history'); break;
+      case 'section': setCurrentView('members'); break;
+      case 'info': setCurrentView('information'); break;
+      case 'theme': chooseTheme(theme === 'dark' ? 'light' : 'dark'); break;
+      default: break;
+    }
+  };
+  // Bouton + : un appui long ouvre le choix de son action. Choix ouvert, tout appui sur le bouton le referme
+  // (long ou court, sans lancer l'action), comme un toucher ailleurs ; choisir une action la prend et referme.
+  const fabDown = () => {
+    fabPress.current.long = false;
+    fabPress.current.wasOpen = fabPicker;
+    clearTimeout(fabPress.current.timer);
+    fabPress.current.timer = setTimeout(() => {
+      fabPress.current.long = true;
+      if (navigator.vibrate) navigator.vibrate(12);
+      setModuleMenuOpen(false);
+      setFabPicker(!fabPress.current.wasOpen);
+    }, 520);
+  };
+  const fabUp = () => clearTimeout(fabPress.current.timer);
+  // Android signale aussi l'appui long par un menu contextuel : il ne compte qu'une fois par appui.
+  const fabContext = (e) => {
+    e.preventDefault();
+    clearTimeout(fabPress.current.timer);
+    if (fabPress.current.long) return;
+    fabPress.current.long = true;
+    setModuleMenuOpen(false);
+    setFabPicker(!fabPress.current.wasOpen);
+  };
+  const fabClick = () => {
+    if (fabPress.current.long) { fabPress.current.long = false; return; }
+    if (fabPicker) { setFabPicker(false); return; }
+    runFab();
+  };
+
+  const settingsPanels = {
+    quick: (
+      <div className="mc-card">
+        <p className="mc-hint mc-fab-intro">Choisissez ce que fait le bouton + du dock. Un appui long sur le bouton ouvre aussi ce choix.</p>
+        <FabActionList actions={fabActions} value={fabAction} onChange={chooseFab} />
+      </div>
+    ),
+    profile: (
+      <>
+      <div className="mc-card mc-form">
+        <div className="mc-profile-head">
+          <span className="mc-avatar large">{profileImage ? <img src={profileImage} alt="" /> : getInitials(currentUser?.displayName || currentUser?.email || '?')}</span>
+          <label className="mc-link-btn">
+            Changer la photo
+            <input type="file" accept="image/*" onChange={handleImageUpload} hidden />
+          </label>
+        </div>
+        <label className="mc-field">
+          <span>Nom affiché</span>
+          {isEditingProfile ? (
+            <span className="mc-inline-edit">
+              <input type="text" value={tempDisplayName} onChange={(e) => setTempDisplayName(e.target.value)} />
+              <button type="button" className="mc-btn-primary" onClick={handleUpdateProfile}>Enregistrer</button>
+              <button type="button" className="mc-btn-ghost" onClick={() => setIsEditingProfile(false)}>Annuler</button>
+            </span>
+          ) : (
+            <span className="mc-inline-edit">
+              <strong>{currentUser?.displayName || 'Non renseigné'}</strong>
+              <button type="button" className="mc-btn-ghost" onClick={() => { setTempDisplayName(currentUser?.displayName || ''); setIsEditingProfile(true); }}>Modifier</button>
+            </span>
+          )}
+        </label>
+        <div className="mc-field"><span>Email</span><strong>{currentUser?.email || 'Connecté via code'}</strong></div>
+        <div className="mc-field"><span>Rôle</span><strong>{isSuperAdmin ? 'Super Administrateur' : isOwner ? 'Responsable principal' : isPendingMember ? 'En attente de validation' : myRoleLabel}</strong></div>
+        {isOwner && !isSuperAdmin && !isDemoMode && <div className="mc-owner-claim"><strong>Activer le statut Super Administrateur</strong><small>Après le déploiement, saisissez le secret de première installation fourni par le responsable technique Cloudflare. Ce code n’est pas enregistré dans l’application.</small><input type="password" autoComplete="off" value={ownerBootstrapSecret} onChange={e => setOwnerBootstrapSecret(e.target.value)} placeholder="Secret de première installation" /><button type="button" className="mc-btn-primary" disabled={ownerBootstrapSecret.length < 32} onClick={claimSuperAdmin}>Activer mon statut</button>{ownerBootstrapMsg && <small role="status">{ownerBootstrapMsg}</small>}</div>}
+      </div>
+      {!isDemoMode && (
+        <form className="mc-card mc-form" onSubmit={handleChangePassword}>
+          <h3>{currentUser?.hasPassword === false ? 'Définir un mot de passe' : 'Changer le mot de passe'}</h3>
+          {currentUser?.hasPassword !== false && (
+            <label className="mc-field">
+              <span>Mot de passe actuel</span>
+              <input type="password" value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} autoComplete="current-password" required />
+            </label>
+          )}
+          <label className="mc-field">
+            <span>Nouveau mot de passe</span>
+            <input type="password" value={pwNext} onChange={(e) => setPwNext(e.target.value)} autoComplete="new-password" minLength={8} required />
+          </label>
+          <label className="mc-field">
+            <span>Confirmer le mot de passe</span>
+            <input type="password" value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} autoComplete="new-password" minLength={8} required />
+          </label>
+          {pwErr && <p className="mc-hint mc-error" role="status">{pwErr}</p>}
+          {pwMsg && <p className="mc-hint" role="status">{pwMsg}</p>}
+          <button type="submit" className="mc-btn-primary" disabled={pwBusy}>{pwBusy ? 'Enregistrement…' : 'Enregistrer le mot de passe'}</button>
+        </form>
+      )}
+      </>
+    ),
+    appearance: (
+      <AppearancePanel lang={lang} themePref={wallpaper ? null : themePref} onThemePref={chooseTheme} wallpaper={wallpaper} onWallpaper={chooseWallpaper} />
+    ),
+    notifications: (
+      <div className="mc-card">
+        <div className="mc-toggle-row">
+          <span className="mc-toggle-text"><strong>Recevoir les notifications</strong><small>Nouvelles du chœur, changements de séances et anniversaires.</small></span>
+          <button type="button" role="switch" aria-checked={notifOn} aria-label="Recevoir les notifications" className={`mc-switch ${notifOn ? 'on' : ''}`} onClick={toggleNotifications}><i /></button>
+        </div>
+        {notifMsg && <p className="mc-hint mc-notif-msg">{notifMsg}</p>}
+      </div>
+    ),
+    access: (
+      <>
+        <div className="mc-card mc-form">
+          <h3>Le chœur</h3>
+          <div className="mc-org-head">
+            <span className={`mc-org-logo big ${organization?.info?.logo ? 'has-logo' : ''}`} aria-hidden="true">
+              {organization?.info?.logo ? <img src={organization.info.logo} alt="" /> : <span>{getInitials((organization?.info?.name || 'Chœur').replace(/^(le|la|les)\s+/i, ''))}</span>}
+            </span>
+            {isAdmin && (
+              <label className="mc-link-btn">
+                {organization?.info?.logo ? 'Changer le logo' : 'Ajouter le logo'}
+                <input type="file" accept="image/*" onChange={handleOrgLogo} hidden />
+              </label>
+            )}
+          </div>
+          <label className="mc-field">
+            <span>Nom du chœur</span>
+            {isEditingOrgName ? (
+              <span className="mc-inline-edit">
+                <input type="text" value={tempOrgName} onChange={(e) => setTempOrgName(e.target.value)} />
+                <button type="button" className="mc-btn-primary" onClick={handleUpdateOrgName}>Enregistrer</button>
+                <button type="button" className="mc-btn-ghost" onClick={() => setIsEditingOrgName(false)}>Annuler</button>
+              </span>
+            ) : (
+              <span className="mc-inline-edit">
+                <strong data-no-translate>{organization?.info?.name}</strong>
+                {isAdmin && <button type="button" className="mc-btn-ghost" onClick={() => { setTempOrgName(organization?.info?.name || ''); setIsEditingOrgName(true); }}>Modifier</button>}
+              </span>
+            )}
+          </label>
+        </div>
+        {isAdmin && (
+          <div className="mc-card">
+            <h3>Demandes d’adhésion {pendingMembersList.length > 0 && <span className="mc-badge">{pendingMembersList.length}</span>}</h3>
+            {pendingMembersList.length === 0 ? (
+              <EmptyState kind="done" compact title="Aucune demande en attente" text="Les nouvelles inscriptions arriveront ici pour validation." />
+            ) : (
+              <div className="mc-pending-list">
+                {pendingMembersList.map((pending) => {
+                  const pendingId = pending.uid || Object.keys(organization.pendingMembers || {}).find(k => organization.pendingMembers[k] === pending);
+                  return (
+                    <PendingMemberRow
+                      key={pendingId}
+                      pending={pending}
+                      pendingId={pendingId}
+                      pendingPupitres={pendingPupitres}
+                      setPendingPupitres={setPendingPupitres}
+                      onApprove={handleApprovePending}
+                      onReject={handleRejectPending}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+        {isOwner && (
+          <div className="mc-card">
+            <h3>Rôles et accès</h3>
+            <AdminManager organization={organization} isOwner={isOwner} currentUserId={currentUser?.uid} currentUserName={currentUser?.displayName ? currentUser.displayName.charAt(0).toUpperCase() + currentUser.displayName.slice(1) : ''}
+              onRolesSaved={(name) => setShowValidation({ show: true, message: `Rôles de ${name} enregistrés` })} />
+          </div>
+        )}
+      </>
+    ),
+    about: (
+      <div className="mc-card mc-about">
+        <BrandLogo variant={theme === 'light' ? 'light' : 'dark'} height={112} />
+        <small>Version {APP_VERSION}</small>
+      </div>
+    ),
+  };
 
   // ==========================================
   // RENDU - Écrans principaux
@@ -1260,7 +1009,7 @@ function App() {
       <div className="App">
         <div className="loading-screen">
           <div className="spinner"></div>
-          <p>Initialisation AttendFlow...</p>
+          <p>Initialisation de MyChord…</p>
           {!isOnline && <p className="offline-warning">Mode hors-ligne détecté</p>}
         </div>
       </div>
@@ -1272,170 +1021,95 @@ function App() {
     return <AuthScreen onAuthSuccess={handleAuthSuccess} isOnline={isOnline} />;
   }
 
-  // En attente d'approbation
-  if (isPendingMember) {
-    return (
-      <PendingApprovalScreen
-        user={currentUser}
-        requestedPupitre={requestedPupitre}
-        onSignOut={() => handleSignOut(true)}
-      />
-    );
-  }
+  // Un compte en attente entre dans l'application en lecture seule ; un bandeau l'informe (voir PendingNotice).
 
   // App is now single org by default, bypassing SingleOrgManager
   // (No 'if (!hasOrganization)' block)
 
   // Application principale
   return (
-    <div className={`App ${theme}-theme`} style={{ backgroundImage: `url(${customBgUrl || `/assets/default_bg_${theme}.jpg`})` }}>
-      {/* Demo Mode Banner */}
-      {isDemoMode && (
-        <div className="demo-banner">
-          🎭 <strong>MODE DÉMO</strong> — Données fictives · Aucune connexion Firebase requise ·{' '}
-          <a href="https://console.firebase.google.com" target="_blank" rel="noreferrer">Configurer Firebase →</a>
-        </div>
-      )}
-
-      {/* Lock/Unlock sidebar button (PC only) */}
-      <button
-        className={`sidebar-lock-btn ${isSidebarLocked ? 'locked' : ''}`}
-        onClick={() => {
-          const newVal = !isSidebarLocked;
-          setIsSidebarLocked(newVal);
-          localStorage.setItem('sidebarLocked', String(newVal));
-        }}
-        title={isSidebarLocked ? 'Libérer la barre latérale' : 'Fixer la barre latérale'}
-      >
-        {isSidebarLocked ? (
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        ) : (
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
-        )}
-      </button>
-
-      {/* Sidebar */}
-      <div className={`sidebar ${sidebarOpen ? 'open' : ''} ${isSidebarLocked ? 'locked' : ''}`}>
-        <button
-          onClick={() => { setCurrentView('home'); setSidebarOpen(false); }}
-          className={currentView === 'home' ? 'active' : ''}
-        >
-          <span className="sidebar-btn-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
-          Accueil
-        </button>
-        <button
-          onClick={() => { setCurrentView('members'); setSidebarOpen(false); }}
-          className={currentView === 'members' ? 'active' : ''}
-        >
-          <span className="sidebar-btn-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
-          Membres
-        </button>
-        <button
-          onClick={() => { setCurrentView('history'); setSidebarOpen(false); }}
-          className={currentView === 'history' ? 'active' : ''}
-        >
-          <span className="sidebar-btn-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
-          Historique
-        </button>
-        <button
-          onClick={() => { setCurrentView('stats'); setSidebarOpen(false); }}
-          className={currentView === 'stats' ? 'active' : ''}
-        >
-          <span className="sidebar-btn-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
-          Statistiques
-        </button>
-        <button
-          onClick={() => { setCurrentView('repertoire'); setSidebarOpen(false); }}
-          className={currentView === 'repertoire' ? 'active' : ''}
-        >
-          <span className="sidebar-btn-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
-          Répertoire
-        </button>
-        <button
-          onClick={() => { setCurrentView('settings'); setSidebarOpen(false); }}
-          className={currentView === 'settings' ? 'active' : ''}
-        >
-          <span className="sidebar-btn-icon">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            {pendingMembersList.length > 0 && isAdmin && (
-              <span className="badge-red-dot">{pendingMembersList.length}</span>
+    <div className={`App ${theme}-theme${customBgUrl ? ' has-custom-bg' : ''}${currentView === 'home' ? ' is-home' : ''}${FIXED_LIST_VIEWS.includes(currentView) ? ' is-fixed-list' : ''}`} style={wallStyle}>
+      {/* En-tête : logo MyChord (il porte déjà le nom) et logo du chœur à gauche ; alertes et compte à droite */}
+      <header className="mc-topbar">
+        <h1 className="mc-topbar-title mc-visually-hidden">{currentView === 'newSession' && pointingSession ? 'Pointage' : (VIEW_TITLES[currentView] || 'MyChord')}</h1>
+        <div className="mc-brand-row">
+          <button type="button" className="mc-brand" onClick={() => { setCurrentView('home'); setModuleMenuOpen(false); }} aria-label="MyChord, accueil">
+            <BrandLogo variant={theme === 'light' ? 'light' : 'dark'} height={38} />
+          </button>
+          <span className="mc-brand-sep" aria-hidden="true" />
+          <span className="mc-org-wrap">
+            <button type="button" className={`mc-org-logo ${organization?.info?.logo ? 'has-logo' : ''}`} aria-label={`Le chœur : ${organization?.info?.name || 'organisation'}`}
+              onClick={() => { setSettingsPanel('access'); setCurrentView('settings'); setModuleMenuOpen(false); }}>
+              {organization?.info?.logo
+                ? <img src={organization.info.logo} alt="" />
+                : <span>{getInitials((organization?.info?.name || 'Chœur').replace(/^(le|la|les)\s+/i, ''))}</span>}
+            </button>
+            {currentView === 'home' && mySection && (
+              <span className="mc-section-hint" aria-live="polite">{sectionHint(mySection)}</span>
             )}
           </span>
-          Paramètres
-        </button>
-      </div>
-
-      {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)}></div>}
-
-      {/* Header */}
-      <header className="app-header">
-        <div className="header-left">
-          <div className="user-avatar">
-            {currentUser?.photoURL ? (
-              <img src={currentUser.photoURL} alt={currentUser.displayName} />
-            ) : (
-              <div className="avatar-placeholder-small">
-                {getInitials(currentUser?.displayName || currentUser?.email || '?')}
-              </div>
-            )}
-          </div>
-          <div className="welcome-user">
-            <span className="welcome-text">Bienvenu</span>
-            <span className="welcome-name">{currentUser?.displayName || currentUser?.email || 'Admin'}</span>
-          </div>
         </div>
-        <div className="header-center">
-          <span className="org-name">{organization?.info?.name || 'Grand Chœur Polyphonique de Bobo-Dioulasso'}</span>
-        </div>
-        <div className="header-right">
-          <div className="header-time-info">
-            <button className="theme-toggle-btn" onClick={toggleTheme} title="Changer le thème">
-              {theme === 'dark' ? (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-              ) : (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-              )}
-            </button>
-            <span className="current-time">{timeString}</span>
-            <span className="current-date">[{dateString}]</span>
-          </div>
-          <div className="logo-status-row">
-            <ConnectionStatus isOnline={isOnline} pendingSync={isSyncing} />
-            <div className="logo-box">
-              <span className="logo-text">logo</span>
-            </div>
-          </div>
+        <div className="mc-topbar-actions">
+          {isDemoMode && <span className="mc-demo-tag" title="Données fictives, aucune connexion au serveur">Démo</span>}
+          <button type="button" className={`mc-topbar-bell ${currentView === 'alerts' ? 'active' : ''}`}
+            aria-label={unreadAlerts ? `Alertes, ${unreadAlerts} non lue${unreadAlerts > 1 ? 's' : ''}` : 'Alertes'}
+            onClick={() => { setCurrentView('alerts'); setModuleMenuOpen(false); }}>
+            <LineIcon name="bell" size={22} strokeWidth={1.9} />
+            {unreadAlerts > 0 && <span className="mc-bell-count" aria-hidden="true">{unreadAlerts > 9 ? '9+' : unreadAlerts}</span>}
+          </button>
+          <button className="mc-topbar-avatar" aria-label={`Compte et paramètres${isOnline ? ' (en ligne)' : ' (hors ligne)'}`}
+            onClick={() => { setSettingsPanel(null); setCurrentView('settings'); setModuleMenuOpen(false); }}>
+            {(profileImage || currentUser?.photoURL)
+              ? <img src={profileImage || currentUser.photoURL} alt="" />
+              : <span>{getInitials(currentUser?.displayName || currentUser?.email || '?')}</span>}
+            <i className={`mc-presence ${isOnline ? (isSyncing ? 'syncing' : 'online') : 'offline'}`} aria-hidden="true" />
+          </button>
         </div>
       </header>
 
-      <main className="app-main with-sidebar">
+      <main className="app-main">
+        {isPendingMember && currentView !== 'home' && <PendingNotice requestedPupitre={requestedPupitre} />}
         {/* Vue Accueil */}
         {currentView === 'home' && (
-          <div className="home-view">
-            <h2 className="welcome-title">Bienvenue</h2>
-            <div className="quick-stats">
-              <div
-                className="stat-card-dark clickable"
-                onClick={() => setCurrentView('members')}
-              >
-                <h3>{members.length}</h3>
-                <p>Membres</p>
-              </div>
-              <div
-                className="stat-card-dark clickable"
-                onClick={() => setCurrentView('history')}
-              >
-                <h3>{sessions.length}</h3>
-                <p>sessions enregistrées</p>
-              </div>
+          <div className="home-view hm">
+            <div className="hm-greeting">
+              <span className="hm-date" data-no-translate>{organization?.info?.name || 'Grand Chœur Polyphonique'}</span>
+              <HomeTitle greeting={greeting} firstName={firstName} hour={currentTime.getHours()} />
             </div>
-            <div className="home-actions">
-              <button onClick={startNewSession} className="btn-primary btn-large">
-                + nouvelle session
+            {isPendingMember && <PendingNotice compact requestedPupitre={requestedPupitre} />}
+
+            {/* Groupe centré : 5 cartes (3 à gauche, 2 à droite, sur 6 rangées égales pour que les bords tombent juste) + 2 boutons. */}
+            <div className="hm-group">
+            <div className="hm-grid">
+              <button className="hm-card hm-wide hm-a" onClick={() => setCurrentView('stats')}>
+                <HomeRing value={homeStats.presence} color="#8B6CFF" />
+                <span className="hm-sep" aria-hidden="true" />
+                <span className="hm-label">Taux de présence<small>(global)</small></span>
               </button>
-              <button onClick={() => setCurrentView('repertoire')} className="btn-secondary btn-large">
-                Voir le répertoire
+              <button className="hm-card hm-wide hm-b" onClick={() => setCurrentView('stats')}>
+                <HomeRing value={homeStats.punctuality} color="#43D6AE" />
+                <span className="hm-sep" aria-hidden="true" />
+                <span className="hm-label">Taux de ponctualité</span>
               </button>
+              <button className="hm-card hm-wide hm-c" onClick={() => setCurrentView('history')}>
+                <span className="hm-icon-slot"><HomeCalendarIcon /></span>
+                <span className="hm-sep" aria-hidden="true" />
+                <span className="hm-label"><strong className="hm-fraction">{homeStats.attended === null ? '—' : <CountUp value={homeStats.attended} />} / {sessions.length}</strong>sessions participées</span>
+              </button>
+              <button className="hm-card hm-tall hm-d" onClick={() => setCurrentView('members')}>
+                <HomeMembersIcon />
+                <strong className="hm-number">{allMembers.length}</strong>
+                <span className="hm-caption">membre{allMembers.length > 1 ? 's' : ''}</span>
+              </button>
+              <button className="hm-card hm-tall hm-e" onClick={() => setCurrentView('history')}>
+                <HomeCalendarIcon />
+                <strong className="hm-number">{sessions.length}</strong>
+                <span className="hm-caption">session{sessions.length > 1 ? 's' : ''}</span>
+              </button>
+            </div>
+
+            <button className="hm-action hm-action-primary" onClick={startNewSession}><span aria-hidden="true">＋</span>Nouvelle session</button>
+            <button className="hm-action hm-action-secondary" onClick={() => setCurrentView('repertoire')}><HomeBookIcon />Voir répertoire</button>
             </div>
           </div>
         )}
@@ -1444,18 +1118,34 @@ function App() {
         {currentView === 'newSession' && (
           <div className="session-view">
             <div className="view-header">
-              <button onClick={() => setCurrentView('home')} className="btn-back">
-                ← Retour
+              <button onClick={leaveSessionForm} className="mc-icon-back" aria-label="Retour" title="Retour">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
               </button>
-              <h2>Nouvelle session</h2>
             </div>
+            {pointingSession ? (
+              <div className="mc-session-hero mc-pointing-hero">
+                <span className="mc-session-date">{formatLongDate(pointingSession)}</span>
+                <h3>{pointingSession.activityName}</h3>
+                <p>{pointingSession.startTime}{pointingSession.endTime ? ` – ${pointingSession.endTime}` : ''} · {pointingSession.location || 'Lieu non renseigné'}</p>
+                <small>{canPointAll ? (pointingSession.section ? `Pointage de la section ${pointingSession.section}` : 'Pointage de tout le chœur') : `Pointage de votre section${mySection ? ` : ${mySection}` : ''}`}</small>
+              </div>
+            ) : (
             <div className="session-form">
-              <div className="form-group">
+              {!mySection && (
+                <div className="form-group">
+                  <label>Section :</label>
+                  <select className="mc-session-section" value={newSession.section || ''} onChange={(e) => handleNewSessionSection(e.target.value)}>
+                    <option value="">Tout le chœur</option>
+                    {SECTIONS.map(section => <option key={section} value={section}>{section}</option>)}
+                  </select>
+                </div>
+              )}
+              <div className={`form-group ${isMissing('activity') ? 'mc-missing' : ''}`}>
                 <label>Type d'activité <span className="required">*</span> :</label>
                 <input
                   type="text"
                   value={newSession.activityName}
-                  onChange={(e) => setNewSession({ ...newSession, activityName: e.target.value })}
+                  onChange={(e) => { setNewSession({ ...newSession, activityName: e.target.value }); setMissing(m => ({ ...m, fields: m.fields.filter(f => f !== 'activity') })); }}
                   placeholder="Ex: Répétition, Concert..."
                   required
                 />
@@ -1463,115 +1153,94 @@ function App() {
               <div className="form-row">
                 <div className="form-group">
                   <label>Date :</label>
-                  <input
-                    type="date"
-                    value={newSession.date}
-                    onChange={(e) => setNewSession({ ...newSession, date: e.target.value })}
-                  />
+                  <DateField value={newSession.date} onChange={(v) => setNewSession({ ...newSession, date: v })} />
                 </div>
-                <div className="form-group">
+                <div className={`form-group ${isMissing('start') ? 'mc-missing' : ''}`}>
                   <label>Heure début <span className="required">*</span> :</label>
-                  <input
-                    type="time"
-                    value={newSession.startTime}
-                    onChange={(e) => setNewSession({ ...newSession, startTime: e.target.value })}
-                    required
-                  />
+                  <TimeField label="Heure de début" value={newSession.startTime} onChange={(v) => { setNewSession({ ...newSession, startTime: v }); setMissing(m => ({ ...m, fields: m.fields.filter(f => f !== 'start') })); }} />
                 </div>
                 <div className="form-group">
                   <label>Heure fin :</label>
-                  <input
-                    type="time"
-                    value={newSession.endTime}
-                    onChange={(e) => setNewSession({ ...newSession, endTime: e.target.value })}
-                  />
+                  <TimeField label="Heure de fin" clearable value={newSession.endTime} onChange={(v) => setNewSession({ ...newSession, endTime: v })} />
                 </div>
               </div>
-              <div className="form-group">
+              <div className={`form-group ${isMissing('place') ? 'mc-missing' : ''}`}>
                 <label>Lieu <span className="required">*</span> :</label>
                 <input
                   type="text"
                   value={newSession.location}
-                  onChange={(e) => setNewSession({ ...newSession, location: e.target.value })}
+                  onChange={(e) => { setNewSession({ ...newSession, location: e.target.value }); setMissing(m => ({ ...m, fields: m.fields.filter(f => f !== 'place') })); }}
                   placeholder="Ex: Salle paroissiale..."
                   required
                 />
               </div>
             </div>
+            )}
 
             <h3>Présences <span className="required">*</span></h3>
+            {pointMembers.length === 0 && <EmptyState kind="members" compact title="Aucun membre à pointer" text="Les membres validés de cette section apparaîtront ici." />}
             {PUPITRES.map(pupitre => {
-              const pupitreMembers = members.filter(m => m.pupitre === pupitre);
+              const pupitreMembers = pointMembers.filter(m => m.pupitre === pupitre);
               if (pupitreMembers.length === 0) return null;
 
               return (
                 <div key={pupitre} className="pupitre-section">
                   <h4>{pupitre}</h4>
                   {pupitreMembers.map(member => (
-                    <div key={member.id} className="attendance-row">
-                      <span className="member-name">{member.name}</span>
-                      <div className="attendance-buttons">
-                        <div className="attendance-group">
-                          <button
-                            className={`btn-attendance present ${attendances[member.id] === 'present' ? 'active' : ''}`}
-                            onClick={() => handleAttendanceChange(member.id, 'present')}
-                          >
-                            Présent
-                          </button>
-
-                          {attendances[member.id] === 'present' && (
-                            <div className="punctuality-sub-buttons">
-                              <button
-                                className={`btn-punctuality ${punctuality[member.id] === 'on_time' ? 'active' : ''}`}
-                                onClick={() => handlePunctualityChange(member.id, 'on_time')}
-                              >
-                                🕒 À l'heure
-                              </button>
-                              <button
-                                className={`btn-punctuality ${punctuality[member.id] === 'late' ? 'active' : ''}`}
-                                onClick={() => handlePunctualityChange(member.id, 'late')}
-                              >
-                                🏃 En retard
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        <button
-                          className={`btn-attendance justified ${attendances[member.id] === 'justified' ? 'active' : ''}`}
-                          onClick={() => handleAttendanceChange(member.id, 'justified')}
-                        >
-                          Justifié
-                        </button>
-                        <button
-                          className={`btn-attendance unjustified ${attendances[member.id] === 'unjustified' ? 'active' : ''}`}
-                          onClick={() => handleAttendanceChange(member.id, 'unjustified')}
-                        >
-                          Absent
-                        </button>
+                    <div key={member.id} className={`attendance-row mc-pt-card ${missing.members.includes(member.id) && (attendances[member.id] === null || attendances[member.id] === undefined) ? 'mc-missing' : ''}`}>
+                      <div className="mc-pt-head">
+                        <span className="mc-pt-avatar" aria-hidden="true">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c.8-3.6 3.6-5.8 7-5.8s6.2 2.2 7 5.8" /></svg>
+                        </span>
+                        <span className="member-name">{member.name}</span>
                       </div>
-                      {/* Commentaire sous Justifié/Non justifié */}
-                      {(attendances[member.id] === 'justified' || attendances[member.id] === 'unjustified') && (
-                        <input
-                          type="text"
-                          className="comment-input"
-                          placeholder="Commentaire (optionnel)..."
-                          value={comments[member.id] || ''}
-                          onChange={(e) => setComments({ ...comments, [member.id]: e.target.value })}
-                        />
-                      )}
+                      {(() => {
+                        const status = attendances[member.id];
+                        const isAbsent = status === 'justified' || status === 'unjustified' || absentOpen[member.id];
+                        return (
+                          <>
+                            <div className="mc-pt-main">
+                              <button type="button" className={`mc-pt-btn present ${status === 'present' ? 'active' : ''}`} aria-pressed={status === 'present'}
+                                onClick={() => { setAbsentOpen(prev => ({ ...prev, [member.id]: false })); handleAttendanceChange(member.id, 'present'); }}>Présent</button>
+                              <button type="button" className={`mc-pt-btn absent ${isAbsent ? 'active' : ''}`} aria-pressed={isAbsent}
+                                onClick={() => { if (!isAbsent) { setAbsentOpen(prev => ({ ...prev, [member.id]: true })); handleAttendanceChange(member.id, 'justified'); } }}>Absent</button>
+                            </div>
+                            {status === 'present' && (
+                              <div className="mc-pt-sub">
+                                <div className="mc-pt-pair">
+                                  <button type="button" className={`mc-pt-opt ontime ${punctuality[member.id] === 'on_time' ? 'active' : ''}`} onClick={() => handlePunctualityChange(member.id, 'on_time')}>À l'heure</button>
+                                  <button type="button" className={`mc-pt-opt late ${punctuality[member.id] === 'late' ? 'active' : ''}`} onClick={() => handlePunctualityChange(member.id, 'late')}>En retard</button>
+                                </div>
+                              </div>
+                            )}
+                            {isAbsent && (
+                              <div className="mc-pt-sub">
+                                <div className="mc-pt-pair">
+                                  <button type="button" className={`mc-pt-opt justified ${status === 'justified' ? 'active' : ''}`} onClick={() => handleAttendanceChange(member.id, 'justified')}>Justifié</button>
+                                  <button type="button" className={`mc-pt-opt unjustified ${status === 'unjustified' ? 'active' : ''}`} onClick={() => handleAttendanceChange(member.id, 'unjustified')}>Non justifié</button>
+                                </div>
+                                {status === 'justified' && (
+                                  <input type="text" className="comment-input mc-pt-reason" placeholder="Motif de justification..."
+                                    value={comments[member.id] || ''}
+                                    onChange={(e) => setComments(prev => ({ ...prev, [member.id]: e.target.value }))} />
+                                )}
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()}
                     </div>
                   ))}
                 </div>
               );
             })}
 
-            <div className="form-actions">
-              <button onClick={() => setCurrentView('home')} className="btn-secondary">
-                Annuler
+            <div className="form-actions mc-form-bar">
+              <button onClick={leaveSessionForm} className="mc-icon-back" aria-label="Annuler et revenir" title="Annuler">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
               </button>
-              <button onClick={handleSaveSession} className="btn-primary">
-                Enregistrer la session
+              <button onClick={handleSaveSession} className="btn-primary mc-save">
+                {pointingSession ? 'Enregistrer le pointage' : 'Enregistrer la session'}
               </button>
             </div>
           </div>
@@ -1579,143 +1248,48 @@ function App() {
 
         {/* Vue Membres */}
         {currentView === 'members' && (
-          <div className="members-view">
-            <h2>Gestion des membres</h2>
-
-            <button
-              onClick={() => setShowAddMemberModal(true)}
-              className="btn-primary"
-              style={{ marginBottom: '25px' }}
-            >
-              ➕ Ajouter un membre
-            </button>
-
-            <div className="members-list">
-              {PUPITRES.map(pupitre => {
-                const pupitreMembers = members.filter(m => m.pupitre === pupitre);
-                if (pupitreMembers.length === 0) return null;
-
-                return (
-                  <div key={pupitre} className="pupitre-group">
-                    <h3>{pupitre} ({pupitreMembers.length})</h3>
-                    {pupitreMembers.map(member => (
-                      <div key={member.id} className="member-item-new">
-                        <span className="member-name-text" onClick={() => viewMemberDetails(member)}>{member.name}</span>
-                        <div className="member-actions-vertical">
-                          <button onClick={() => viewMemberDetails(member)} className="btn-details">
-                            📋 Détails
-                          </button>
-                          <button onClick={() => handleDeleteMember(member.id, member.name)} className="btn-delete">
-                            🗑️ Supprimer
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <MembersView
+            members={allMembers}
+            mySection={mySection}
+            sections={SECTIONS}
+            isAdmin={isAdmin}
+            onOpen={viewMemberDetails}
+            onEdit={(member) => setSelectedMember({ ...member, isEditing: true })}
+            onDelete={handleDeleteMember}
+            onAdd={() => { setNewMember(m => ({ ...m, section: m.section || mySection || SECTIONS[0] })); setShowAddMemberModal(true); }}
+            onOpenPending={() => { setSettingsPanel('access'); setCurrentView('settings'); }}
+          />
         )}
 
         {/* Vue Historique */}
         {currentView === 'history' && (
-          <div className="history-view">
-            <h2>Historique des sessions</h2>
-            <div className="export-buttons">
-              <button onClick={exportToExcel} className="btn-primary">
-                📊 Exporter vers Excel
-              </button>
-              <button onClick={exportToPDF} className="btn-primary">
-                📄 Exporter vers PDF
-              </button>
-            </div>
-            {sessions.length === 0 ? (
-              <p className="empty-state">Aucune session enregistrée.</p>
-            ) : (
-              <div className="sessions-list">
-                {[...sessions].reverse().map(session => (
-                  <div
-                    key={session.id}
-                    className="session-card"
-                    onClick={() => viewSessionDetails(session)}
-                  >
-                    <div className="session-header">
-                      <h3>{session.activityName}</h3>
-                      <span className="session-date">{session.date}</span>
-                    </div>
-                    <div className="session-info">
-                      <span>⏰ {session.startTime} - {session.endTime}</span>
-                      <span>📍 {session.location}</span>
-                    </div>
-                    <div className="session-summary">
-                      {(() => {
-                        let present = 0, justified = 0, unjustified = 0, late = 0;
-                        Object.entries(session.attendances || {}).forEach(([id, status]) => {
-                          if (status === 'present') {
-                            present++;
-                            if (session.punctuality?.[id] === 'late') late++;
-                          }
-                          else if (status === 'justified') justified++;
-                          else if (status === 'unjustified') unjustified++;
-                        });
-                        return (
-                          <>
-                            <span className="stat-present">✓ {present}</span>
-                            {late > 0 && <span className="stat-late">🏃 {late}</span>}
-                            <span className="stat-justified">⚠ {justified}</span>
-                            <span className="stat-unjustified">✗ {unjustified}</span>
-                          </>
-                        );
-                      })()}
-                    </div>
-                    <p className="click-hint">👆 Cliquez pour les détails</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <HistoryView
+            sessions={sessions}
+            onOpen={viewSessionDetails}
+            onExport={exportSheet.open}
+          />
         )}
 
         {/* Vue Statistiques */}
-        {currentView === 'stats' && (
-          <div className="stats-view">
-            <h2>Statistiques</h2>
-            {sessions.length === 0 ? (
-              <p className="empty-state">Pas encore de données.</p>
-            ) : (
-              <>
-                <div className="stats-cards">
-                  <div className="stat-card">
-                    <h3>{sessions.length}</h3>
-                    <p>Sessions totales</p>
-                  </div>
-                  {Object.entries(getStats().byPupitre).map(([pupitre, rate]) => (
-                    rate > 0 && (
-                      <div key={pupitre} className="stat-card">
-                        <h3>{rate}%</h3>
-                        <p>{pupitre}</p>
-                      </div>
-                    )
-                  ))}
-                </div>
+        {currentView === 'stats' && <StatsView sessions={sessions} members={members} />}
 
-                <h3>Classement (du plus au moins assidu)</h3>
-                <div className="top-members">
-                  {getStats().allMembers.map((member, index) => (
-                    <div key={index} className="top-member-item">
-                      <span className="rank">#{index + 1}</span>
-                      <span className="name">{member.name}</span>
-                      <span className="pupitre">{member.pupitre}</span>
-                      <span className="rate">{member.rate}%</span>
-                      <span className="detail">({member.present}/{member.total})</span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
+        {/* Vue Alertes */}
+        {currentView === 'alerts' && (
+          <AlertsView
+            sessions={sessions}
+            members={members}
+            pendingMembers={pendingMembersList}
+            isAdmin={isAdmin}
+            canViewAttendance={snap.can?.('attendance.read')}
+            userId={snap.user?.uid}
+            onLoadReads={store.loadAlertReads}
+            onSaveReads={store.saveAlertReads}
+            onNavigate={handleAlertNavigate}
+          />
         )}
+
+        {/* Vue Informations */}
+        {currentView === 'information' && <InformationView items={organization?.information} isAdmin={snap.can?.('information.publish')} onSave={handleSaveInformation} onDelete={handleDeleteInformation} onUpload={store.uploadInformationFile} />}
 
         {/* Vue Répertoire */}
         {currentView === 'repertoire' && (
@@ -1727,407 +1301,160 @@ function App() {
             onAddSong={handleAddSong}
             onUpdateSong={handleUpdateSong}
             onDeleteSong={handleDeleteSong}
+            onPlayTrack={(song, tracks, index, color, from) => setPlayer({ song, tracks, index, color, from, openId: Date.now() })}
+            nowPlaying={player ? { songId: player.song.id, url: player.tracks[player.index].url } : null}
+            intent={repIntent}
           />
         )}
 
         {/* Vue Paramètres */}
         {currentView === 'settings' && (
-          <div className="settings-view">
-            <h2>⚙️ Paramètres</h2>
-
-            <div className="settings-section">
-              <h3>🏢 Organisation</h3>
-              <div className="settings-card">
-                <div className="settings-item-row">
-                  <div>
-                    <p><strong>Nom :</strong> {isEditingOrgName ? (
-                      <input
-                        type="text"
-                        value={tempOrgName}
-                        onChange={(e) => setTempOrgName(e.target.value)}
-                        className="edit-input"
-                      />
-                    ) : (
-                      organization?.info?.name
-                    )}</p>
-                    <p><strong>Code d'invitation :</strong> {organization?.info?.inviteCode}</p>
-                  </div>
-                  {/* N'importe quel admin peut modifier le nom */}
-                  {(isOwner || organization?.admins?.[currentUser?.uid]?.role === 'admin') && (
-                    <div className="item-actions">
-                      {isEditingOrgName ? (
-                        <>
-                          <button onClick={handleUpdateOrgName} className="btn-save-small">💾</button>
-                          <button onClick={() => setIsEditingOrgName(false)} className="btn-cancel-small">✕</button>
-                        </>
-                      ) : (
-                        <button onClick={() => {
-                          setTempOrgName(organization?.info?.name || '');
-                          setIsEditingOrgName(true);
-                        }} className="btn-edit-small">✏️</button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {(isOwner || isAdmin) && (
-              <div className="settings-section pending-members-section">
-                <h3>👥 Membres en attente {pendingMembersList.length > 0 && <span className="badge-count-red">{pendingMembersList.length}</span>}</h3>
-                <div className="settings-card">
-                  {pendingMembersList.length === 0 ? (
-                    <p className="empty-state-settings">Aucune demande d'inscription en attente.</p>
-                  ) : (
-                    <div className="pending-list">
-                      {pendingMembersList.map(pending => (
-                        <div key={pending.uid} className="pending-item">
-                          <div className="pending-info">
-                            <span className="pending-name">{pending.name}</span>
-                            <span className="pending-email">{pending.email}</span>
-                            <span className="pending-date">Demandé le {new Date(pending.requestedAt).toLocaleDateString('fr-FR')}</span>
-                          </div>
-                          <div className="pending-actions">
-                            <div className="pending-select-group">
-                              <label>Pupitre :</label>
-                              <select
-                                value={pendingPupitres[pending.uid] || pending.pupitre}
-                                onChange={(e) => setPendingPupitres(prev => ({ ...prev, [pending.uid]: e.target.value }))}
-                                className="pending-pupitre-select"
-                              >
-                                {PUPITRES.map(p => (
-                                  <option key={p} value={p}>{p}</option>
-                                ))}
-                              </select>
-                            </div>
-                            <div className="pending-btn-row">
-                              <button
-                                onClick={() => handleApprovePending(pending.uid, pendingPupitres[pending.uid] || pending.pupitre)}
-                                className="btn-approve-small"
-                              >
-                                ✅ Valider
-                              </button>
-                              <button
-                                onClick={() => handleRejectPending(pending.uid)}
-                                className="btn-reject-small"
-                              >
-                                ❌ Rejeter
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {(isOwner || isAdmin) && (
-              <div className="settings-section">
-                <h3>🎨 Fonds d'écran personnalisés</h3>
-                <div className="settings-card">
-                  <div className="bg-settings-grid">
-                    {/* Fond sombre */}
-                    <div className="bg-setting-card">
-                      <h4>🌙 Thème Sombre</h4>
-                      <div
-                        className="bg-preview-thumbnail"
-                        style={organization?.info?.customBg_dark
-                          ? { backgroundImage: `url(${organization.info.customBg_dark})` }
-                          : {}}
-                      >
-                        {!organization?.info?.customBg_dark && 'Par défaut'}
-                      </div>
-                      <label className="btn-upload-bg">
-                        📤 Choisir une image
-                        <input
-                          type="file"
-                          accept="image/*"
-                          style={{ display: 'none' }}
-                          onChange={(e) => handleUploadBackground('dark', e.target.files[0])}
-                          disabled={!isOnline}
-                        />
-                      </label>
-                      {organization?.info?.customBg_dark && (
-                        <button onClick={() => handleRemoveBackground('dark')} className="btn-remove-bg" disabled={!isOnline}>
-                          🗑️ Supprimer
-                        </button>
-                      )}
-                    </div>
-                    {/* Fond clair */}
-                    <div className="bg-setting-card">
-                      <h4>☀️ Thème Clair</h4>
-                      <div
-                        className="bg-preview-thumbnail"
-                        style={organization?.info?.customBg_light
-                          ? { backgroundImage: `url(${organization.info.customBg_light})` }
-                          : {}}
-                      >
-                        {!organization?.info?.customBg_light && 'Par défaut'}
-                      </div>
-                      <label className="btn-upload-bg">
-                        📤 Choisir une image
-                        <input
-                          type="file"
-                          accept="image/*"
-                          style={{ display: 'none' }}
-                          onChange={(e) => handleUploadBackground('light', e.target.files[0])}
-                          disabled={!isOnline}
-                        />
-                      </label>
-                      {organization?.info?.customBg_light && (
-                        <button onClick={() => handleRemoveBackground('light')} className="btn-remove-bg" disabled={!isOnline}>
-                          🗑️ Supprimer
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div className="settings-section">
-              <h3>👤 Mon compte</h3>
-              <div className="settings-card profile-settings">
-                <div className="profile-image-section">
-                  <div className="profile-avatar-large">
-                    {profileImage ? (
-                      <img src={profileImage} alt="Profile" />
-                    ) : (
-                      <div className="avatar-placeholder-large">
-                        {getInitials(currentUser?.displayName || currentUser?.email || '?')}
-                      </div>
-                    )}
-                  </div>
-                  <label className="image-upload-label">
-                    📷 Changer la photo
-                    <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
-                  </label>
-                </div>
-
-                <div className="profile-info-section">
-                  <div className="settings-item-row">
-                    <div>
-                      <p><strong>Nom :</strong> {isEditingProfile ? (
-                        <input
-                          type="text"
-                          value={tempDisplayName}
-                          onChange={(e) => setTempDisplayName(e.target.value)}
-                          className="edit-input"
-                        />
-                      ) : (
-                        currentUser?.displayName || 'Non renseigné'
-                      )}</p>
-                      <p><strong>Email :</strong> {currentUser?.email || 'Connecté via code'}</p>
-                    </div>
-                    <div className="item-actions">
-                      {isEditingProfile ? (
-                        <>
-                          <button onClick={handleUpdateProfile} className="btn-save-small">💾</button>
-                          <button onClick={() => setIsEditingProfile(false)} className="btn-cancel-small">✕</button>
-                        </>
-                      ) : (
-                        <button onClick={() => {
-                          setTempDisplayName(currentUser?.displayName || '');
-                          setIsEditingProfile(true);
-                        }} className="btn-edit-small">✏️</button>
-                      )}
-                    </div>
-                  </div>
-                  <button onClick={handleSignOut} className="btn-secondary btn-full">
-                    🚪 Se déconnecter
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {isAdmin && (
-              <div className="settings-section pending-members-section">
-                <h3>
-                  ⏳ Membres en attente de validation
-                  {pendingMembersList.length > 0 && (
-                    <span className="badge-count-red">{pendingMembersList.length}</span>
-                  )}
-                </h3>
-                <div className="settings-card">
-                  {pendingMembersList.length === 0 ? (
-                    <p className="empty-state-settings">✅ Aucune demande d'inscription en attente.</p>
-                  ) : (
-                    <div className="pending-list">
-                      {pendingMembersList.map((pending) => {
-                        const pendingId = pending.uid || Object.keys(organization.pendingMembers || {}).find(k => organization.pendingMembers[k] === pending);
-                        return (
-                          <PendingMemberRow
-                            key={pendingId}
-                            pending={pending}
-                            pendingId={pendingId}
-                            pendingPupitres={pendingPupitres}
-                            setPendingPupitres={setPendingPupitres}
-                            onApprove={handleApprovePending}
-                            onReject={handleRejectPending}
-                          />
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {isOwner && (
-              <>
-                <div className="settings-section">
-                  <h3>👥 Gestion des administrateurs</h3>
-                  <AdminManager
-                    organization={organization}
-                    currentUserId={currentUser?.uid}
-                    onAdminRemoved={() => { }}
-                  />
-                </div>
-
-                <div className="settings-section danger-zone">
-                  <h3>🚨 Zone de Danger</h3>
-                  <div className="settings-card danger-card">
-                    <p>La suppression de l'organisation effacera définitivement tous les membres, sessions et paramètres.</p>
-                    {!showDeleteConfirm ? (
-                      <button onClick={() => setShowDeleteConfirm(true)} className="btn-danger">
-                        🗑️ Supprimer l'organisation
-                      </button>
-                    ) : (
-                      <div className="delete-confirm-actions">
-                        <p><strong>Êtes-vous sûr ? Cette action est irréversible.</strong></p>
-                        <button onClick={handleDeleteOrg} className="btn-danger-confirm">
-                          🔥 Confirmer la suppression
-                        </button>
-                        <button onClick={() => setShowDeleteConfirm(false)} className="btn-secondary">
-                          Annuler
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
+          <SettingsView
+            panel={settingsPanel}
+            onPanel={setSettingsPanel}
+            panels={settingsPanels}
+            badges={{ access: isAdmin ? pendingMembersList.length : 0 }}
+            profile={{
+              name: currentUser?.displayName,
+              email: currentUser?.email,
+              photo: profileImage,
+              initials: getInitials(currentUser?.displayName || currentUser?.email || '?'),
+            }}
+            onSignOut={handleSignOut}
+          />
         )}
       </main>
 
-      {/* Bottom Navigation Mobile */}
-      <nav className="bottom-nav">
-        <button
-          className={`bottom-nav-item ${currentView === 'home' ? 'active' : ''}`}
-          onClick={() => setCurrentView('home')}
-        >
-          <span className="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
-          <span>Accueil</span>
-        </button>
-        <button
-          className={`bottom-nav-item ${currentView === 'members' ? 'active' : ''}`}
-          onClick={() => setCurrentView('members')}
-        >
-          <span className="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
-          <span>Membres</span>
-        </button>
-
-        <button
-          className={`bottom-nav-item ${currentView === 'history' ? 'active' : ''}`}
-          onClick={() => setCurrentView('history')}
-        >
-          <span className="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
-          <span>Historique</span>
-        </button>
-        <button
-          className={`bottom-nav-item ${currentView === 'stats' ? 'active' : ''}`}
-          onClick={() => setCurrentView('stats')}
-        >
-          <span className="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
-          <span>Stats</span>
-        </button>
-        <button
-          className={`bottom-nav-item ${currentView === 'settings' ? 'active' : ''}`}
-          onClick={() => setCurrentView('settings')}
-        >
-          <span className="nav-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            {pendingMembersList.length > 0 && isAdmin && (
-              <span className="badge-red-dot-mobile">{pendingMembersList.length}</span>
-            )}
-          </span>
-          <span>Paramètres</span>
-        </button>
-      </nav>
-
-      <footer className="app-footer"></footer>
-
-      {/* Modal Détails de session */}
-      {selectedSession && (
-        <div className="modal-overlay" onClick={closeSessionDetails}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>📋 Détails de la session</h2>
-              <button className="modal-close" onClick={closeSessionDetails}>✕</button>
-            </div>
-            <div className="modal-body">
-              <div className="session-details-header">
-                <h3>{selectedSession.activityName}</h3>
-                <p>📅 {selectedSession.date}</p>
-                <p>⏰ {selectedSession.startTime} - {selectedSession.endTime}</p>
-                <p>📍 {selectedSession.location}</p>
-              </div>
-
-              <h4>Liste des présences</h4>
-              <div className="attendance-details">
-                {PUPITRES.map(pupitre => {
-                  const pupitreMembers = members.filter(m => m.pupitre === pupitre);
-                  const relevantMembers = pupitreMembers.filter(m => selectedSession.attendances?.[m.id]);
-
-                  if (relevantMembers.length === 0) return null;
-
-                  return (
-                    <div key={pupitre} className="detail-pupitre-section">
-                      <h5>{pupitre}</h5>
-                      {relevantMembers.map(member => {
-                        const status = selectedSession.attendances[member.id];
-                        const isLate = status === 'present' && selectedSession.punctuality?.[member.id] === 'late';
-                        const isOnTime = status === 'present' && selectedSession.punctuality?.[member.id] === 'on_time';
-
-                        const statusText = isLate ? 'En retard' :
-                          isOnTime ? 'À l\'heure' :
-                            status === 'present' ? 'Présent' :
-                              status === 'justified' ? 'Absent justifié' :
-                                'Absent non justifié';
-
-                        const statusClass = isLate ? 'status-late' :
-                          isOnTime ? 'status-present' :
-                            status === 'present' ? 'status-present' :
-                              status === 'justified' ? 'status-justified' :
-                                'status-unjustified';
-                        const comment = selectedSession.comments?.[member.id];
-
-                        return (
-                          <div key={member.id} className="detail-member-row">
-                            <span className="detail-member-name">{member.name}</span>
-                            <span className={`detail-status ${statusClass}`}>{statusText}</span>
-                            {comment && <span className="detail-comment">💬 {comment}</span>}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="modal-footer">
-              <button onClick={closeSessionDetails} className="btn-primary">Fermer</button>
-            </div>
+      {/* Navigation flottante : 4 accès (icônes seules), le 4e déploie le lanceur de modules vers le haut ; bouton + indépendant */}
+      <IslandPlayer player={player} onClose={() => setPlayer(null)} onIndex={i => setPlayer(p => ({ ...p, index: i }))} />
+      {exportSheet.shown && <ExportSheet sessions={sessions} closing={exportSheet.closing} onClose={exportSheet.close} onExport={runExport} />}
+      {moduleMenuOpen && <div className="mc-dock-scrim" onClick={() => setModuleMenuOpen(false)} aria-hidden="true" />}
+      <div className={`mc-dock ${moduleMenuOpen ? 'open' : ''}`}>
+        {moduleMenuOpen && (
+          <div className="mc-launcher" role="menu" aria-label="Modules">
+            {SECONDARY_MODULES.map(([view, label]) => (
+              <button key={view} role="menuitem" className={`mc-launcher-item ${currentView === view ? 'active' : ''}`}
+                onClick={() => { if (view === 'settings') setSettingsPanel(null); setCurrentView(view); setModuleMenuOpen(false); setNavHint({ slot: 'modules', label, id: Date.now() }); }}>
+                <span className="mc-launcher-tile">{MODULE_ICONS[view].glyph}</span>
+                <span className="mc-launcher-label">{label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <nav className="mc-dock-bar" aria-label="Navigation principale">
+          {[['home', 'Accueil', IconHome, '#8B6CFF'], ['repertoire', 'Répertoire', IconMusic, '#FF7AA8'], ['members', 'Membres', IconMembers, '#F1A35B']].map(([view, label, Icon, color]) => (
+            <button key={view} className={`mc-dock-btn ${currentView === view && !moduleMenuOpen ? 'active' : ''}`} aria-label={label} title={label}
+              style={{ '--module-color': color }}
+              aria-current={currentView === view ? 'page' : undefined}
+              onClick={() => { setCurrentView(view); setModuleMenuOpen(false); setNavHint({ slot: view, label, id: Date.now() }); }}>
+              <Icon />
+              {navHint?.slot === view && <span key={navHint.id} className="mc-nav-hint" aria-hidden="true">{navHint.label}</span>}
+            </button>
+          ))}
+          {(() => {
+            const current = SECONDARY_MODULES.find(([view]) => view === currentView);
+            return (
+              <button className={`mc-dock-modules ${current ? 'has-module' : ''} ${moduleMenuOpen ? 'open' : ''}`}
+                style={current ? { '--module-color': MODULE_ICONS[current[0]].color } : undefined}
+                aria-label={current ? `${current[1]}, autres modules` : 'Modules'} aria-expanded={moduleMenuOpen}
+                onClick={() => setModuleMenuOpen(v => !v)}>
+                {current ? MODULE_ICONS[current[0]].glyph : <IconGrid />}
+                <IconChevron up={!moduleMenuOpen} />
+                {navHint?.slot === 'modules' && !moduleMenuOpen && <span key={navHint.id} className="mc-nav-hint" aria-hidden="true">{navHint.label}</span>}
+              </button>
+            );
+          })()}
+        </nav>
+      </div>
+      <button className={`mc-dock-fab ${fabPicker ? 'picking' : ''}`} aria-label={fabMeta.label} title={`${fabMeta.label} (appui long : changer)`}
+        aria-expanded={fabPicker}
+        onPointerDown={fabDown} onPointerUp={fabUp} onPointerLeave={fabUp} onPointerCancel={fabUp}
+        onContextMenu={fabContext} onClick={fabClick}>
+        <span key={fabAction} className="mc-fab-glyph"><FabIcon action={fabAction} /></span>
+      </button>
+      {fabPicker && (
+        <div className="mc-fab-sheet-wrap" onClick={() => setFabPicker(false)}>
+          <div className="mc-fab-sheet" role="dialog" aria-label="Action du bouton +" onClick={e => e.stopPropagation()}>
+            <div className="mc-fab-sheet-head"><strong>Bouton +</strong><small>Choisissez son action</small></div>
+            <FabActionList actions={fabActions} value={fabAction} onChange={id => { chooseFab(id); setTimeout(() => setFabPicker(false), 260); }} />
           </div>
         </div>
       )}
+      <footer className="app-footer"></footer>
+
+      {/* Modal Détails de session */}
+      {selectedSession && (() => {
+        const counts = sessionCounts(selectedSession);
+        const memberById = Object.fromEntries(members.map(m => [m.id, m]));
+        const statusOf = (id) => {
+          const status = selectedSession.attendances?.[id];
+          if (status === 'present') return selectedSession.punctuality?.[id] === 'late' ? 'late' : 'ontime';
+          return status;
+        };
+        const labels = { ontime: 'À l’heure', late: 'En retard', justified: 'Absent justifié', unjustified: 'Non justifié' };
+        // Seuls les membres dont un statut a été enregistré apparaissent (spec 11).
+        const rows = Object.keys(selectedSession.attendances || {})
+          .filter(id => selectedSession.attendances[id])
+          .map(id => ({ id, member: memberById[id], status: statusOf(id), comment: selectedSession.comments?.[id] }))
+          .filter(row => sessionStatusFilter === 'all' || row.status === sessionStatusFilter)
+          .sort((a, b) => (a.member?.name || '~').localeCompare(b.member?.name || '~', 'fr'));
+        const close = () => { closeSessionDetails(); setSessionStatusFilter('all'); };
+        return (
+          <div className="modal-overlay" onClick={close}>
+            <div className="modal-content mc-session-modal mc-sheet-modal" role="dialog" aria-modal="true" aria-label="Détail de la séance" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-header">
+                <h2>Détail de la séance</h2>
+                <button className="modal-close" aria-label="Fermer" onClick={close}><CloseIcon /></button>
+              </div>
+              <div className="modal-body">
+                <div className="mc-session-hero">
+                  <span className="mc-session-date">{formatLongDate(selectedSession)}</span>
+                  <h3>{selectedSession.activityName}</h3>
+                  <p>{selectedSession.startTime}{selectedSession.endTime ? ` – ${selectedSession.endTime}` : ''} · {selectedSession.location || 'Lieu non renseigné'}</p>
+                  {selectedSession.createdByName && <small>Enregistrée par {selectedSession.createdByName}</small>}
+                </div>
+                <div className="mc-chip-row" role="group" aria-label="Filtrer par statut">
+                  {[['all', `Tous · ${counts.recorded}`], ['ontime', `À l’heure · ${counts.onTime}`], ['late', `Retards · ${counts.late}`], ['justified', `Justifiées · ${counts.justified}`], ['unjustified', `Non just. · ${counts.unjustified}`]].map(([value, label]) => (
+                    <button key={value} type="button" className={sessionStatusFilter === value ? 'active' : ''} aria-pressed={sessionStatusFilter === value} onClick={() => setSessionStatusFilter(value)}>{label}</button>
+                  ))}
+                </div>
+                {rows.length === 0 ? <EmptyState kind="search" compact title="Aucun participant pour ce filtre" /> : (
+                  <div className="mc-participants">
+                    {rows.map(row => {
+                      const name = row.member?.name || 'Ancien membre';
+                      const Tag = row.member ? 'button' : 'div';
+                      return (
+                        <Tag
+                          key={row.id}
+                          type={row.member ? 'button' : undefined}
+                          className={`mc-participant ${row.status}`}
+                          onClick={row.member ? () => { close(); setSelectedMember({ ...row.member, isEditing: false }); } : undefined}
+                        >
+                          <span className="mc-avatar">{row.member?.photo ? <img src={row.member.photo} alt="" /> : getInitials(name)}</span>
+                          <span className="mc-member-info"><strong>{name}</strong><small>{row.member?.pupitre || 'Membre supprimé'}{row.comment ? ` · ${row.comment}` : ''}</small></span>
+                          <span className={`mc-status ${row.status}`}>{labels[row.status]}</span>
+                        </Tag>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              <div className="mc-modal-bar">
+                <button type="button" className="mc-btn-ghost mc-btn-export" onClick={() => exportOneSession('xlsx', selectedSession)}>Excel</button>
+                <button type="button" className="mc-btn-ghost mc-btn-export" onClick={() => exportOneSession('pdf', selectedSession)}>PDF</button>
+                {isAdmin && <button type="button" className="mc-btn-ghost danger" onClick={() => handleDeleteSession(selectedSession)}>Supprimer</button>}
+                {canPointSession(selectedSession) && <button type="button" className="mc-btn-ghost" onClick={() => { setSessionStatusFilter('all'); startPointing(selectedSession); }}>Pointer</button>}
+                <button type="button" className="mc-btn-primary" onClick={close}>Fermer</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Modal Détails membre */}
       {selectedMember && (
         <MemberDetailsModal
+          key={`${selectedMember.id}-${selectedMember.isEditing ? 'edit' : 'view'}`}
           member={selectedMember}
           onClose={closeMemberDetails}
           onUpdate={handleUpdateMember}
@@ -2137,186 +1464,129 @@ function App() {
       {/* Modal Ajout membre */}
       {showAddMemberModal && (
         <div className="modal-overlay" onClick={() => setShowAddMemberModal(false)}>
-          <div className="modal-content modal-member" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content modal-member mc-sheet-modal" role="dialog" aria-modal="true" aria-label="Ajouter un membre" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>➕ Ajouter un membre</h2>
-              <button className="modal-close" onClick={() => setShowAddMemberModal(false)}>✕</button>
+              <h2>Ajouter un membre</h2>
+              <button className="modal-close" aria-label="Fermer" onClick={() => setShowAddMemberModal(false)}><CloseIcon /></button>
             </div>
-            <div className="modal-body">
-              <form onSubmit={handleAddMember} className="member-form-modal">
-                <div className="form-group">
-                  <label>Nom <span className="required">*</span> :</label>
-                  <input
-                    type="text"
-                    value={newMember.name}
-                    onChange={(e) => setNewMember({ ...newMember, name: e.target.value })}
-                    placeholder="Nom du membre"
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Pupitre :</label>
-                  <select value={newMember.pupitre} onChange={(e) => setNewMember({ ...newMember, pupitre: e.target.value })}>
-                    {PUPITRES.map(p => (
-                      <option key={p} value={p}>{p}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label>Téléphone :</label>
-                  <input
-                    type="tel"
-                    value={newMember.phone}
-                    onChange={(e) => setNewMember({ ...newMember, phone: e.target.value })}
-                    placeholder="+33 6 12 34 56 78"
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Anniversaire (JJ/MM) :</label>
-                  <input
-                    type="text"
-                    value={newMember.birthday}
-                    onChange={(e) => setNewMember({ ...newMember, birthday: e.target.value })}
-                    placeholder="15/03"
-                    pattern="\d{2}/\d{2}"
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Email :</label>
-                  <input
-                    type="email"
-                    value={newMember.email}
-                    onChange={(e) => setNewMember({ ...newMember, email: e.target.value })}
-                    placeholder="exemple@email.com"
-                  />
-                </div>
-                <div className="modal-footer">
-                  <button type="button" onClick={() => setShowAddMemberModal(false)} className="btn-secondary">
-                    Annuler
-                  </button>
-                  <button type="submit" className="btn-primary">
-                    Ajouter
-                  </button>
-                </div>
-              </form>
-            </div>
+            <form onSubmit={handleAddMember} className="mc-form-grid" noValidate>
+              <label className="mc-f full"><span>Nom complet</span>
+                <input type="text" value={newMember.name} onChange={(e) => setNewMember({ ...newMember, name: e.target.value })} placeholder="Nom du membre" autoFocus />
+              </label>
+              <label className="mc-f"><span>Pupitre</span>
+                <select value={newMember.pupitre} onChange={(e) => setNewMember({ ...newMember, pupitre: e.target.value })}>
+                  {PUPITRES.map(p => <option key={p} value={p}>{p}</option>)}
+                </select>
+              </label>
+              <label className="mc-f"><span>Section</span>
+                <select value={newMember.section || mySection || SECTIONS[0]} onChange={(e) => setNewMember({ ...newMember, section: e.target.value })}>
+                  {SECTIONS.map(p => <option key={p} value={p}>{p}</option>)}
+                </select>
+              </label>
+              <label className="mc-f"><span>Téléphone</span>
+                <input type="tel" value={newMember.phone} onChange={(e) => setNewMember({ ...newMember, phone: e.target.value })} placeholder="70 00 00 00" />
+              </label>
+              <label className="mc-f"><span>Anniversaire</span>
+                <input type="text" inputMode="numeric" value={newMember.birthday} onChange={(e) => setNewMember({ ...newMember, birthday: e.target.value })} placeholder="JJ/MM" />
+              </label>
+              <label className="mc-f full"><span>Email</span>
+                <input type="email" value={newMember.email} onChange={(e) => setNewMember({ ...newMember, email: e.target.value })} placeholder="exemple@email.com" />
+              </label>
+              <div className="mc-modal-bar full">
+                <button type="button" onClick={() => setShowAddMemberModal(false)} className="mc-btn-ghost">Annuler</button>
+                <button type="submit" className="mc-btn-primary">Ajouter</button>
+              </div>
+            </form>
           </div>
         </div>
       )}
       {showValidation.show && (
         <ValidationAnimation
+          key={`${showValidation.type || 'success'}|${showValidation.message}|${showValidation.detail || ''}`}
           message={showValidation.message}
+          detail={showValidation.detail}
           type={showValidation.type}
-          onComplete={() => setShowValidation({ show: false, message: '' })}
+          onComplete={() => { const after = showValidation.after; setShowValidation({ show: false, message: '' }); if (after) setTimeout(after, 80); }}
         />
       )}
     </div>
   );
 }
 
-// Composant Modal détails membre
-function MemberDetailsModal({ member, onClose, onUpdate }) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [editedMember, setEditedMember] = useState({ ...member });
+const CloseIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+);
+const PhoneIcon = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h3.5l1.6 4-2.2 1.4a11 11 0 0 0 5.7 5.7L15 12.9l4 1.6V18a2 2 0 0 1-2.2 2A16 16 0 0 1 3 6.2 2 2 0 0 1 5 4z" /></svg>
+);
+const ChatIcon = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.1A8 8 0 1 1 20 11.5z" /></svg>
+);
 
+// Fiche d'un membre : consultation puis modification, au style des autres fenêtres.
+function MemberDetailsModal({ member, onClose, onUpdate }) {
+  const [isEditing, setIsEditing] = useState(!!member.isEditing && !member.pending);
+  const [editedMember, setEditedMember] = useState(() => { const { isEditing: _e, ...rest } = member; return rest; });
+  const [nameError, setNameError] = useState(false);
   const handleSave = () => {
-    if (!editedMember.name || !editedMember.name.trim()) {
-      alert('⚠️ Le nom est obligatoire !');
-      return;
-    }
+    if (!editedMember.name || !editedMember.name.trim()) { setNameError(true); return; }
     onUpdate(editedMember);
   };
-
+  const initials = (member.name || '?').split(/\s+/).map(n => n[0]).slice(0, 2).join('').toUpperCase();
+  const digits = (member.phone || '').replace(/[^\d+]/g, '');
+  const info = [['Téléphone', member.phone], ['Email', member.email], ['Anniversaire', member.birthday], ['Adresse / quartier', member.address || member.neighborhood]];
+  const set = (key) => (e) => setEditedMember({ ...editedMember, [key]: e.target.value });
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content modal-member" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-content modal-member mc-sheet-modal" role="dialog" aria-modal="true" aria-label="Profil membre" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>👤 Détails du membre</h2>
-          <button className="modal-close" onClick={onClose}>✕</button>
+          <h2>{isEditing ? 'Modifier le profil' : 'Profil membre'}</h2>
+          <button className="modal-close" aria-label="Fermer" onClick={onClose}><CloseIcon /></button>
         </div>
-        <div className="modal-body">
-          {!isEditing ? (
-            <div className="member-details-view">
+        {!isEditing ? (
+          <>
+            <div className="mc-profile-hero">
+              <span className="mc-profile-avatar">{member.photo ? <img src={member.photo} alt="" /> : initials}</span>
               <h3>{member.name}</h3>
-              <div className="detail-item">
-                <strong>Pupitre :</strong>
-                <span className="badge-pupitre">{member.pupitre}</span>
-              </div>
-              <div className="detail-item">
-                <strong>📞 Téléphone :</strong>
-                <span>{member.phone || 'Non renseigné'}</span>
-              </div>
-              <div className="detail-item">
-                <strong>🎂 Anniversaire :</strong>
-                <span>{member.birthday || 'Non renseigné'}</span>
-              </div>
-              <div className="detail-item">
-                <strong>📧 Email :</strong>
-                <span>{member.email || 'Non renseigné'}</span>
+              <div className="mc-profile-tags">
+                <span>{member.pupitre || 'Pupitre non renseigné'}</span>
+                {member.section && <span>{member.section}</span>}
+                {member.pending && <span className="wait">En attente de validation</span>}
               </div>
             </div>
-          ) : (
-            <div className="member-details-edit">
-              <div className="form-group">
-                <label>Nom :</label>
-                <input
-                  type="text"
-                  value={editedMember.name}
-                  onChange={(e) => setEditedMember({ ...editedMember, name: e.target.value })}
-                />
+            {digits && (
+              <div className="mc-profile-contact">
+                <a href={`tel:${digits}`}><PhoneIcon />Appeler</a>
+                <a href={`https://wa.me/${digits.replace(/^\+/, '')}`} target="_blank" rel="noreferrer"><ChatIcon />WhatsApp</a>
               </div>
-              <div className="form-group">
-                <label>Pupitre :</label>
-                <select value={editedMember.pupitre} onChange={(e) => setEditedMember({ ...editedMember, pupitre: e.target.value })}>
-                  {PUPITRES.map(p => (
-                    <option key={p} value={p}>{p}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="form-group">
-                <label>Téléphone :</label>
-                <input
-                  type="tel"
-                  value={editedMember.phone}
-                  onChange={(e) => setEditedMember({ ...editedMember, phone: e.target.value })}
-                />
-              </div>
-              <div className="form-group">
-                <label>Anniversaire :</label>
-                <input
-                  type="text"
-                  value={editedMember.birthday}
-                  onChange={(e) => setEditedMember({ ...editedMember, birthday: e.target.value })}
-                  pattern="\d{2}/\d{2}"
-                />
-              </div>
-              <div className="form-group">
-                <label>Email :</label>
-                <input
-                  type="email"
-                  value={editedMember.email}
-                  onChange={(e) => setEditedMember({ ...editedMember, email: e.target.value })}
-                />
-              </div>
+            )}
+            <div className="mc-profile-list">
+              {info.map(([label, value]) => (
+                <div key={label}><span>{label}</span><strong className={value ? '' : 'empty'}>{value || 'Non renseigné'}</strong></div>
+              ))}
             </div>
-          )}
-        </div>
-        <div className="modal-footer">
+          </>
+        ) : (
+          <div className="mc-form-grid">
+            <label className={`mc-f full ${nameError ? 'mc-missing' : ''}`}><span>Nom complet</span><input type="text" value={editedMember.name || ''} onChange={e => { set('name')(e); setNameError(false); }} /></label>
+            <label className="mc-f"><span>Pupitre</span><select value={editedMember.pupitre || ''} onChange={set('pupitre')}>{PUPITRES.map(p => <option key={p} value={p}>{p}</option>)}</select></label>
+            <label className="mc-f"><span>Section</span><select value={editedMember.section || ''} onChange={set('section')}><option value="">Non renseignée</option>{SECTIONS.map(p => <option key={p} value={p}>{p}</option>)}</select></label>
+            <label className="mc-f"><span>Téléphone</span><input type="tel" value={editedMember.phone || ''} onChange={set('phone')} /></label>
+            <label className="mc-f"><span>Anniversaire</span><input type="text" inputMode="numeric" placeholder="JJ/MM" value={editedMember.birthday || ''} onChange={set('birthday')} /></label>
+            <label className="mc-f full"><span>Email</span><input type="email" value={editedMember.email || ''} onChange={set('email')} /></label>
+            <label className="mc-f full"><span>Adresse / quartier</span><input type="text" value={editedMember.address || ''} onChange={set('address')} /></label>
+          </div>
+        )}
+        <div className="mc-modal-bar">
           {!isEditing ? (
             <>
-              <button onClick={() => setIsEditing(true)} className="btn-primary">
-                ✏️ Modifier
-              </button>
-              <button onClick={onClose} className="btn-secondary">Fermer</button>
+              <button type="button" onClick={onClose} className="mc-btn-ghost">Fermer</button>
+              {!member.pending && <button type="button" onClick={() => setIsEditing(true)} className="mc-btn-primary">Modifier</button>}
             </>
           ) : (
             <>
-              <button onClick={() => setIsEditing(false)} className="btn-secondary">
-                Annuler
-              </button>
-              <button onClick={handleSave} className="btn-primary">
-                💾 Enregistrer
-              </button>
+              <button type="button" onClick={() => setIsEditing(false)} className="mc-btn-ghost">Annuler</button>
+              <button type="button" onClick={handleSave} className="mc-btn-primary">Enregistrer</button>
             </>
           )}
         </div>

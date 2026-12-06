@@ -1,0 +1,49 @@
+# À lancer UNE fois, à la main : crée la base D1, le stockage R2 et le projet Pages sur Cloudflare,
+# puis enregistre l'identifiant de la base dans server/wrangler.toml (commit automatique).
+# Secrets requis : CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
+name: 1 - Préparer Cloudflare (une seule fois)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci --legacy-peer-deps
+
+      - name: Base D1 « mychord »
+        run: |
+          if ! npx wrangler d1 list --json | grep -q '"name": *"mychord"'; then npx wrangler d1 create mychord; fi
+          ID=$(npx wrangler d1 list --json | node -e "const l=JSON.parse(require('fs').readFileSync(0));const d=l.find(x=>x.name==='mychord');process.stdout.write(d.uuid||d.database_id||d.id)")
+          echo "Identifiant D1 : $ID"
+          sed -i "s/^database_id = \".*\"/database_id = \"$ID\"/" wrangler.toml
+
+      - name: Stockage R2 « mychord-files »
+        run: npx wrangler r2 bucket create mychord-files || echo "Le bucket existe déjà."
+
+      - name: Projet Pages « mychord »
+        run: npx wrangler pages project create mychord --production-branch main || echo "Le projet Pages existe déjà."
+
+      - name: Enregistrer l'identifiant de la base
+        working-directory: .
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add server/wrangler.toml
+          git diff --cached --quiet || git commit -m "Cloudflare : identifiant de la base D1"
+          git push

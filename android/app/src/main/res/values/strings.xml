@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MyChord</string>
+    <string name="title_activity_main">MyChord</string>
+    <string name="package_name">bf.mychord.app</string>
+    <string name="custom_url_scheme">bf.mychord.app</string>
+</resources>

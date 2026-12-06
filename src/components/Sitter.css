@@ -1,0 +1,30 @@
+/* La choriste assise : pied qui bat la mesure, notes qui s'envolent. */
+.mc-sitter { display: block; overflow: visible; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.mc-sitter .mc-sit-foot {
+  transform-box: view-box; transform-origin: 1312px 1242px;
+  animation: mc-sit-tap 2.4s ease-in-out infinite;
+}
+@keyframes mc-sit-tap {
+  0%, 100% { transform: rotate(0deg); }
+  18% { transform: rotate(-6deg); }
+  34% { transform: rotate(2deg); }
+  52% { transform: rotate(-5deg); }
+  68% { transform: rotate(1deg); }
+}
+.mc-sitter .mc-sit-note {
+  transform-box: fill-box; transform-origin: 50% 100%;
+  animation: mc-sit-note 4.8s ease-in-out infinite both;
+}
+.mc-sitter .mc-sit-note0 { animation-delay: 0s; }
+.mc-sitter .mc-sit-note1 { animation-delay: -1.2s; animation-duration: 5.4s; }
+.mc-sitter .mc-sit-note2 { animation-delay: -2.6s; }
+.mc-sitter .mc-sit-note3 { animation-delay: -3.7s; animation-duration: 5.2s; }
+@keyframes mc-sit-note {
+  0% { opacity: 0; transform: translate(0, 60px) rotate(-8deg) scale(0.8); }
+  14% { opacity: 1; transform: translate(-10px, 0) rotate(0deg) scale(1); }
+  55% { opacity: 1; transform: translate(14px, -90px) rotate(7deg) scale(1); }
+  85%, 100% { opacity: 0; transform: translate(-6px, -190px) rotate(-4deg) scale(0.9); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-sitter .mc-sit-foot, .mc-sitter .mc-sit-note { animation: none; opacity: 1; transform: none; }
+}

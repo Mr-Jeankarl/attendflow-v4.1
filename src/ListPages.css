@@ -1,0 +1,164 @@
+/* Pages à liste (Répertoire, Historique, Membres) : en-tête fixe, filtres groupés, cartes de séance,
+   feuille d'export. Chargé après Shell.css. */
+
+/* ---------- En-tête fixe : seule la liste défile ---------- */
+.App.is-fixed-list { height: 100vh; height: 100dvh; min-height: 0 !important; overflow: hidden; }
+.App.is-fixed-list .mc-topbar { position: relative; flex: none; }
+.App.is-fixed-list .app-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0 !important; }
+.App.is-fixed-list .app-main > * { flex: none; }
+.App.is-fixed-list .app-main > .mc-fixed-view { flex: 1 1 auto; min-height: 0; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0 !important; }
+.mc-fixed-head { flex: none; }
+.mc-fixed-view > .mc-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior-y: none; -webkit-overflow-scrolling: touch;
+  margin: 0 -16px; padding: 6px 16px calc(118px + var(--safe-bottom));
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px); mask-image: linear-gradient(to bottom, transparent 0, #000 12px);
+  scrollbar-width: thin;
+}
+@media (min-width: 768px) and (min-height: 560px) {
+  .mc-fixed-view > .mc-scroll { padding-bottom: 32px; }
+}
+
+/* ---------- Filtres : « Tous » puis l'icône qui ouvre les choix de la page ---------- */
+.mc-filter-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.mc-filter-all, .mc-filter-open, .mc-export-open {
+  min-height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 15px;
+  border-radius: 13px; border: 1px solid var(--sh-line); background: var(--sh-surface); color: var(--sh-text);
+  font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.mc-filter-all.active { background: var(--sh-text); border-color: var(--sh-text); color: var(--sh-bg); }
+.mc-filter-open { padding: 0 12px; max-width: 60vw; }
+.mc-filter-open span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-filter-open.active { background: #3b2c86; border-color: #6f52e8; color: #fff; }
+.App.light-theme .mc-filter-open.active { background: #ece7ff; border-color: #8b6cff; color: #3b2c86; }
+.mc-filter-all:active, .mc-filter-open:active, .mc-export-open:active { transform: scale(0.97); }
+
+/* Bouton d'export : plein et opaque, lisible sur n'importe quel fond d'écran. */
+.mc-export-open { margin-left: auto; border: 0; background: #5b3fd0; color: #fff; box-shadow: 0 6px 16px rgba(60, 40, 160, 0.35); }
+.mc-export-open:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+.App .mc-modal-bar .mc-btn-export { background: var(--sh-surface-2) !important; color: var(--sh-text) !important; border: 1px solid var(--sh-line) !important; font-weight: 600; }
+
+/* ---------- Cartes de séance ---------- */
+/* Même matière que les cartes de l'accueil et du répertoire : fond teinté uni, coins arrondis, pas de lueur ni de liseré.
+   La teinte suit l'activité (répétition violet, concert orange, autre turquoise). */
+.mc-hcard {
+  --hc: #8B6CFF; --hc-line: rgba(255, 255, 255, 0.09);
+  position: relative; display: grid; grid-template-rows: auto auto; width: 100%; margin: 0 0 12px; padding: 0;
+  border: 0; border-radius: 22px; overflow: hidden;
+  font: inherit; text-align: left; color: var(--sh-text); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--hc) 18%, #141416) 0%, color-mix(in srgb, var(--hc) 7%, #141416) 75%);
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+.mc-hcard.tone-concert { --hc: #F1A35B; }
+.mc-hcard.tone-other { --hc: #43D6AE; }
+.mc-hcard:active { transform: scale(0.985); }
+.mc-hcard:focus-visible { outline: 2px solid #8b6cff; outline-offset: 2px; }
+/* Moitié haute : le nom de l'activité, en grand, sur deux lignes au plus. */
+.mc-hcard-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); min-height: 92px; border-bottom: 1px solid var(--hc-line); }
+.mc-hcard-title {
+  align-self: center; padding: 14px 10px 14px 18px;
+  font-size: 1.72rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.08; color: var(--sh-text);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+}
+.mc-hcard-date { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; gap: 1px; padding: 10px 16px 10px 10px; border-left: 1px solid var(--hc-line); font-size: 0.8rem; line-height: 1.25; text-align: right; color: var(--sh-muted); }
+.mc-hcard-date span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-hcard-date span:first-child { color: color-mix(in srgb, var(--hc) 70%, #fff); font-size: 0.92rem; font-weight: 700; }
+/* Moitié basse : deux colonnes égales. */
+.mc-hcard-bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.mc-hcard-col { min-width: 0; display: flex; flex-direction: column; gap: 9px; padding: 11px 12px 13px 14px; }
+.mc-hcard-col + .mc-hcard-col { border-left: 1px solid var(--hc-line); }
+.mc-hcard-meta { min-width: 0; display: flex; align-items: center; gap: 7px; font-size: 0.88rem; color: var(--sh-text); opacity: 0.86; }
+.mc-hcard-meta svg { flex-shrink: 0; color: var(--sh-muted); }
+.mc-hcard-meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-hcard-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+/* Pastilles : les couleurs des anneaux de l'accueil (présence, ponctualité) et des absences. */
+.mc-hc-chip { --cc: #43D6AE; display: block; min-width: 0; padding: 5px 4px; border-radius: 10px; background: color-mix(in srgb, var(--cc) 15%, transparent); color: var(--sh-muted); font-size: 0.7rem; font-weight: 500; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-hc-chip strong { margin-right: 4px; color: var(--cc); font-size: 0.95rem; font-weight: 800; }
+.mc-hc-chip.green { --cc: #43D6AE; }
+.mc-hc-chip.orange { --cc: #F1A35B; }
+.mc-hc-chip.violet { --cc: #a28bff; }
+.mc-hc-chip.red { --cc: #ff6b70; }
+@media (max-width: 430px) {
+  .mc-hcard-col { padding: 10px 9px 12px 11px; }
+  .mc-hcard-chips { gap: 5px; }
+  .mc-hc-chip { font-size: 0.66rem; padding: 5px 2px; letter-spacing: -0.01em; }
+  .mc-hc-chip strong { font-size: 0.88rem; margin-right: 3px; }
+  .mc-hcard-title { font-size: 1.6rem; padding-left: 16px; }
+}
+@media (max-width: 380px) {
+  .mc-hcard-title { font-size: 1.42rem; }
+  .mc-hc-chip { font-size: 0.62rem; }
+}
+.App.light-theme .mc-hcard {
+  --hc-line: rgba(0, 0, 0, 0.07);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--hc) 14%, #ffffff) 0%, #f6f6f8 75%); color: #17171a;
+}
+.App.light-theme .mc-hcard-date span:first-child { color: color-mix(in srgb, var(--hc) 72%, #000); }
+.App.light-theme .mc-hc-chip strong { color: color-mix(in srgb, var(--cc) 70%, #000); }
+.App.light-theme .mc-hc-chip { background: color-mix(in srgb, var(--cc) 13%, transparent); }
+.App.has-custom-bg .app-main .mc-hcard { -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
+.App.dark-theme.has-custom-bg .mc-hcard { background: linear-gradient(120deg, color-mix(in srgb, var(--hc) 22%, rgba(20, 20, 22, 0.72)) 0%, rgba(20, 20, 22, 0.7) 75%); }
+.App.light-theme.has-custom-bg .mc-hcard { background: linear-gradient(120deg, color-mix(in srgb, var(--hc) 16%, rgba(255, 255, 255, 0.8)) 0%, rgba(255, 255, 255, 0.76) 75%); }
+
+/* ---------- Feuille d'export ---------- */
+.mc-export-sheet h3 { margin: 0 0 16px; font-size: 1.15rem; font-weight: 700; color: var(--sh-text); }
+.mc-export-label { margin: 0 0 8px 2px; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sh-muted); }
+.mc-export-periods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mc-sheet:has(.mc-export-sheet) { width: 92vw !important; max-width: 440px; }
+.mc-sheet .mc-export-periods button { min-height: 44px; padding: 4px 8px; border-radius: 13px; background: var(--sh-surface-2); color: var(--sh-text); font-size: 0.86rem; font-weight: 600; line-height: 1.2; }
+.mc-sheet .mc-export-periods button.active { background: #5b3fd0; color: #fff; }
+.mc-export-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.mc-export-dates label > span { display: block; margin: 0 0 6px 2px; font-size: 0.8rem; color: var(--sh-muted); }
+.mc-export-dates .mc-pick-field { min-height: 46px; font-size: 0.88rem; padding: 0 10px 0 12px; }
+.mc-export-count { margin: 16px 2px 12px; font-size: 0.92rem; color: var(--sh-muted); }
+.mc-export-count strong { color: var(--sh-text); }
+.mc-export-error { margin: -4px 2px 12px; font-size: 0.86rem; color: #ff8a8d; }
+.mc-export-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mc-sheet .mc-export-btn { min-height: 54px; display: flex; align-items: center; justify-content: center; gap: 9px; border-radius: 16px; color: #fff; font-size: 1rem; font-weight: 700; }
+.mc-sheet .mc-export-btn.xlsx { background: #1d7a4f; }
+.mc-sheet .mc-export-btn.pdf { background: #c0392b; }
+.mc-sheet .mc-export-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.mc-sheet .mc-export-btn:not(:disabled):active { transform: scale(0.98); }
+
+/* ---------- Apparence ---------- */
+/* Vignettes de thème plus petites sur téléphone. Les vignettes (thèmes, fonds) sont opaques : pas de flou
+   derrière elles, il débordait en rectangle aux coins arrondis. */
+@media (max-width: 600px) {
+  .mc-theme-tiles { grid-template-columns: repeat(3, minmax(0, 84px)); justify-content: start; gap: 16px; }
+  .mc-theme-art { border-radius: 16px; }
+  .mc-theme-label { font-size: 0.86rem; }
+}
+/* Tout élément flouté garde ses coins arrondis : le flou est découpé à sa forme. */
+.App.has-custom-bg .app-main :is(.mc-card, .mc-settings-card, .song-card, .mc-member-row, .mc-alert, .mc-info-tile, .mc-stat, .mc-stat-card, .mc-pt-card, .session-form) {
+  isolation: isolate; overflow: hidden; background-clip: padding-box;
+}
+
+/* ---------- Paramètres : un panneau ouvert se referme d'un toucher autour, retour en bas ---------- */
+.settings-view.mc-settings-open { min-height: calc(100dvh - 150px - var(--safe-top) - var(--safe-bottom)); box-sizing: border-box; padding-bottom: 80px !important; }
+.mc-back-float {
+  position: fixed; z-index: 1050; left: 50%; translate: -50% 0; bottom: calc(96px + var(--safe-bottom));
+  min-height: 46px; display: inline-flex; align-items: center; gap: 8px; padding: 0 20px 0 14px;
+  border: 1px solid var(--sh-line); border-radius: 999px; background: var(--sh-dock); color: var(--sh-text);
+  font: inherit; font-size: 0.95rem; font-weight: 600; cursor: pointer; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+  animation: mc-fade 0.2s ease both; -webkit-tap-highlight-color: transparent;
+}
+.mc-back-float:active { transform: scale(0.97); }
+@media (min-width: 768px) and (min-height: 560px) { .mc-back-float { bottom: 28px; } }
+
+/* ---------- Sixième passe : en-têtes des listes plus compacts ---------- */
+/* Les blocs de l'en-tête s'empilent à intervalle régulier : la recherche et les filtres se suivent de près sans se toucher. */
+.App .mc-fixed-head { display: flex; flex-direction: column; gap: 8px; padding: 0 0 4px; }
+.App .mc-fixed-head > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+.App .mc-fixed-head .mc-count { margin-top: 0; }
+.App .mc-fixed-head .mc-heading { min-height: 32px; align-items: center; }
+.App .mc-fixed-head .mc-toolbar, .App .mc-fixed-head .search-container-repertoire { margin: 0 !important; }
+.App .mc-fixed-head .mc-filter-bar { margin: 0; }
+/* Membres : le choix de section devient un petit segment, sur la ligne du nombre de membres. */
+.App .mc-heading-row { gap: 10px; }
+.App .mc-heading-row .mc-section-switch { flex: 0 1 auto; min-width: 0; margin: 0; padding: 3px; gap: 2px; border-radius: 12px; }
+.App .mc-heading-row .mc-section-switch button { flex: 0 1 auto; min-height: 30px; padding: 0 12px; border-radius: 9px; font-size: 0.8rem; }
+.App .mc-heading-row .mc-count { margin-left: auto; }
+/* Répertoire : bouton d'ajout moins haut, aligné sur le nombre de chants. */
+.App .mc-fixed-head .repertoire-header-bar { align-items: center; min-height: 32px; }
+.App .mc-fixed-head .repertoire-header-bar .mc-btn-sober { min-height: 36px; padding: 0 14px; font-size: 0.86rem; }
+/* Thème clair : le bouton « Tous » actif garde son texte blanc (la règle générale des boutons clairs le noircissait). */
+.App.light-theme .app-main .mc-filter-all.active { color: #ffffff !important; }

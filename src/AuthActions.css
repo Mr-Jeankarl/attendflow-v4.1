@@ -1,48 +1,166 @@
-/* Secondary sign-in option presented to match the supplied reference. */
-.reference-apple-button {
-  min-height: 49px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 11px;
-  border: 1px solid #17202a;
-  border-radius: 999px;
-  background: #17202a;
-  color: #fff;
-  font-weight: 750;
-  cursor: pointer;
-  transition: background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
-}
-.reference-apple-button:hover {
-  background: #283442;
-  box-shadow: 0 6px 16px rgba(20, 32, 45, .2);
-}
-.apple-mark {
+/* Connexion et inscription : logo MyChord en carré arrondi, champs en pilule, bouton principal, Google, liens.
+   La choriste est assise sur le premier champ. En fond, des bulles translucides aux couleurs de l'application
+   se tiennent dans les coins de l'écran et ne traversent le centre qu'un instant. */
+.auth-screen.mc-login {
+  --l-bg: #111113;
+  --l-surface: rgba(28, 28, 31, 0.9);
+  --l-surface-2: #242428;
+  --l-text: #f2f2f4;
+  --l-muted: #9a9aa3;
+  --l-violet: #8b6cff;
+  --l-violet-soft: #b9a6ff;
   position: relative;
-  display: inline-flex;
-  width: 17px;
-  height: 17px;
-  align-items: center;
-  justify-content: center;
-  color: transparent;
-  font-size: 0;
+  isolation: isolate;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  box-sizing: border-box;
+  padding: calc(24px + var(--safe-top)) 18px calc(22px + var(--safe-bottom));
+  background: var(--l-bg);
+  background-image: radial-gradient(circle at 50% -10%, rgba(139, 108, 255, 0.16), transparent 55%);
+  color: var(--l-text);
+  font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
 }
-.apple-mark::before {
-  content: '';
-  width: 14px;
-  height: 13px;
-  border-radius: 45% 45% 48% 48%;
-  background: #fff;
-  clip-path: polygon(50% 20%, 63% 8%, 78% 6%, 70% 22%, 62% 27%, 80% 27%, 91% 40%, 88% 67%, 76% 88%, 61% 96%, 49% 89%, 36% 96%, 20% 89%, 9% 66%, 8% 43%, 20% 28%, 38% 25%);
+
+/* ---------- Bulles ---------- */
+/* Fixes par rapport à l'écran : elles restent dans les coins même quand le formulaire défile (inscription). */
+.mc-login-bubbles { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.mc-login-bubble { position: absolute; left: 0; top: 0; border-radius: 50%; will-change: transform; animation: 80s ease-in-out infinite both; }
+.mc-login-bubble.b1 { width: 320px; height: 320px; margin: -160px 0 0 -160px; background: #8b6cff; opacity: 0.13; animation-name: mc-orbit-1; animation-duration: 92s; animation-delay: -57s; }
+.mc-login-bubble.b2 { width: 250px; height: 250px; margin: -125px 0 0 -125px; background: #ff7aa8; opacity: 0.1; animation-name: mc-orbit-2; animation-duration: 78s; animation-delay: -6s; }
+.mc-login-bubble.b3 { width: 210px; height: 210px; margin: -105px 0 0 -105px; background: #f1a35b; opacity: 0.1; animation-name: mc-orbit-3; animation-duration: 86s; animation-delay: -60s; }
+.mc-login-bubble.b4 { width: 170px; height: 170px; margin: -85px 0 0 -85px; background: #43d6ae; opacity: 0.09; animation-name: mc-orbit-4; animation-duration: 70s; animation-delay: -52s; }
+.mc-login-bubble.b5 { width: 110px; height: 110px; margin: -55px 0 0 -55px; background: #b9a6ff; opacity: 0.12; animation-name: mc-orbit-2; animation-duration: 64s; animation-delay: -38s; }
+.mc-login-bubble.b6 { width: 80px; height: 80px; margin: -40px 0 0 -40px; background: #5aa7ff; opacity: 0.12; animation-name: mc-orbit-3; animation-duration: 58s; animation-delay: -52s; }
+
+/* Chaque trajet relie des coins en longeant les bords ; un seul passage, bref, près du centre.
+   Les décalages sont choisis pour qu'au chargement toutes soient dans un coin ou sur un bord,
+   et que leurs passages au centre tombent à des moments différents (vers 17, 34, 45, 54, 60 et 67 s). */
+@keyframes mc-orbit-1 {
+  0%, 100% { transform: translate(4vw, 6vh); }
+  18% { transform: translate(16vw, 2vh); }
+  27% { transform: translate(44vw, 38vh); }
+  36% { transform: translate(94vw, 8vh); }
+  58% { transform: translate(98vw, 24vh); }
+  70% { transform: translate(88vw, 3vh); }
+  85% { transform: translate(46vw, 0vh); }
 }
-.apple-mark::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 1px;
-  width: 6px;
-  height: 4px;
-  border-radius: 6px 0 6px 0;
-  background: #fff;
-  transform: rotate(-35deg);
+@keyframes mc-orbit-2 {
+  0%, 100% { transform: translate(96vw, 94vh); }
+  20% { transform: translate(86vw, 100vh); }
+  30% { transform: translate(58vw, 60vh); }
+  40% { transform: translate(6vw, 96vh); }
+  62% { transform: translate(0vw, 78vh); }
+  78% { transform: translate(44vw, 102vh); }
+}
+@keyframes mc-orbit-3 {
+  0%, 100% { transform: translate(98vw, 4vh); }
+  22% { transform: translate(100vw, 34vh); }
+  38% { transform: translate(94vw, 92vh); }
+  48% { transform: translate(60vw, 52vh); }
+  58% { transform: translate(4vw, 10vh); }
+  80% { transform: translate(30vw, 0vh); }
+}
+@keyframes mc-orbit-4 {
+  0%, 100% { transform: translate(4vw, 92vh); }
+  24% { transform: translate(0vw, 58vh); }
+  42% { transform: translate(8vw, 12vh); }
+  52% { transform: translate(40vw, 46vh); }
+  62% { transform: translate(92vw, 96vh); }
+  82% { transform: translate(50vw, 100vh); }
+}
+
+/* ---------- Logo ---------- */
+.mc-login-card { position: relative; width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 14px; }
+.mc-login-brand { display: flex; flex-direction: column; align-items: center; }
+.mc-login-logo {
+  margin: 0; width: 118px; height: 118px; display: grid; place-items: center; border-radius: 30px;
+  background: linear-gradient(160deg, #222228 0%, #18181c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 16px 38px rgba(0, 0, 0, 0.5), 0 0 0 6px rgba(139, 108, 255, 0.07);
+}
+.mc-login-logo .mc-brand-logo { width: 84%; height: auto !important; }
+
+/* ---------- La choriste, assise sur le premier champ ---------- */
+/* Échelle du dessin : 0,086 px par unité. L'assise (y = 1280) tombe sur le haut du champ,
+   la semelle du pied posé (y = 1912) sur son bas ; la jambe pend devant le bout droit du champ. */
+.mc-login-perch { position: relative; padding-top: 100px; }
+.mc-login-sitter { position: absolute; z-index: 2; right: 4px; bottom: 0; width: 123px; height: 162.5px; }
+.mc-login-subtitle {
+  position: absolute; left: 8px; bottom: calc(54px + 22px); margin: 0;
+  display: inline-flex; align-items: center; gap: 10px;
+  color: var(--l-violet-soft); font-size: 1.05rem; font-weight: 600; letter-spacing: 0.06em;
+}
+.mc-login-subtitle::after { content: ''; width: 34px; border-top: 3px dotted rgba(185, 166, 255, 0.55); }
+.mc-login-field.is-perch { padding-right: 88px; }
+
+.mc-login-note { display: flex; align-items: flex-start; gap: 10px; padding: 11px 14px; border-radius: 16px; background: rgba(139, 108, 255, 0.14); color: #cfc3ff; font-size: 0.84rem; line-height: 1.4; }
+.mc-login-note svg { flex-shrink: 0; margin-top: 1px; }
+.mc-login-note.warn { background: rgba(241, 163, 91, 0.14); color: #f1b377; }
+.mc-login-note.subtle { padding: 9px 12px; background: rgba(255, 255, 255, 0.04); color: var(--l-muted); font-size: 0.78rem; }
+.mc-login-note.subtle svg { width: 16px; height: 16px; }
+
+.mc-login-form { display: flex; flex-direction: column; gap: 11px; }
+.mc-login-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.mc-login-row > .mc-login-field { min-width: 0; }
+@media (max-width: 380px) { .mc-login-row { grid-template-columns: 1fr; } }
+.mc-login-field { position: relative; display: flex; align-items: center; min-height: 54px; padding: 0 18px; gap: 11px; border-radius: 999px; background: var(--l-surface); border: 1px solid rgba(255, 255, 255, 0.06); color: var(--l-muted); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: box-shadow 0.2s ease, border-color 0.2s ease; }
+.mc-login-field:focus-within { border-color: transparent; box-shadow: 0 0 0 2px rgba(139, 108, 255, 0.6); color: var(--l-text); }
+.mc-login-field-icon { flex-shrink: 0; display: grid; place-items: center; }
+.mc-login-field input, .mc-login-field select { flex: 1; min-width: 0; height: 52px; padding: 0; border: 0 !important; outline: none; background: transparent !important; color: var(--l-text); font: inherit; font-size: 0.95rem; box-shadow: none !important; appearance: none; -webkit-appearance: none; }
+.mc-login-field select { cursor: pointer; padding-right: 18px; text-overflow: ellipsis; background-image: linear-gradient(45deg, transparent 50%, #9a9aa3 50%), linear-gradient(135deg, #9a9aa3 50%, transparent 50%) !important; background-position: calc(100% - 7px) 50%, calc(100% - 2px) 50% !important; background-size: 5px 5px, 5px 5px !important; background-repeat: no-repeat !important; }
+.mc-login-field select option { background: #1c1c1f; color: #f2f2f4; }
+.mc-login-field input::placeholder { color: var(--l-muted); opacity: 1; }
+.mc-login-field input:-webkit-autofill { -webkit-text-fill-color: var(--l-text); -webkit-box-shadow: 0 0 0 40px #1c1c1f inset !important; caret-color: var(--l-text); }
+.mc-login-eye { flex-shrink: 0; display: grid; place-items: center; width: 38px; height: 38px; margin-right: -8px; border: 0; border-radius: 50%; background: transparent; color: var(--l-muted); cursor: pointer; }
+.mc-login-eye:hover { color: var(--l-text); background: var(--l-surface-2); }
+
+.mc-login-error { padding: 10px 16px; border-radius: 16px; background: rgba(229, 72, 77, 0.14); color: #ff8a8d; font-size: 0.86rem; line-height: 1.4; }
+
+.mc-login-submit { min-height: 54px; border-radius: 999px; font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; transition: transform 0.15s ease, background 0.2s ease, opacity 0.2s ease, border-color 0.2s ease; }
+.mc-login-submit { margin-top: 4px; border: 0; background: var(--l-violet); color: #fff; box-shadow: 0 10px 28px rgba(139, 108, 255, 0.32); }
+.mc-login-submit:hover:not(:disabled) { background: #7b5bf5; }
+.mc-login-submit:active:not(:disabled) { transform: scale(0.98); }
+.mc-login-submit:disabled { opacity: 0.55; cursor: default; box-shadow: none; }
+
+.mc-login-links { display: flex; justify-content: space-between; gap: 12px; padding: 2px 6px; }
+.mc-login-links button { border: 0; background: none; padding: 6px 0; color: var(--l-muted); font: inherit; font-size: 0.88rem; cursor: pointer; }
+.mc-login-links button:first-child { color: #a28bff; font-weight: 600; }
+.mc-login-links button:only-child { margin: 0 auto; }
+.mc-login-links button:hover { color: var(--l-text); }
+.mc-login-links button:disabled { opacity: 0.5; cursor: default; }
+.mc-login-demo-link { align-self: center; border: 0; background: none; padding: 4px 10px; color: #f5c518; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+.mc-login-demo-link:hover:not(:disabled) { color: #ffd84d; text-decoration: underline; text-underline-offset: 3px; }
+.mc-login-demo-link:disabled { opacity: 0.5; cursor: default; }
+
+.mc-login-or { display: flex; align-items: center; gap: 12px; color: var(--l-muted); font-size: 0.8rem; margin: -2px 6px; }
+.mc-login-or::before, .mc-login-or::after { content: ''; flex: 1; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.mc-login-google {
+  min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 11px; padding: 0 18px;
+  border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(28, 28, 31, 0.75);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  color: var(--l-text); font: inherit; font-size: 0.96rem; font-weight: 500; cursor: pointer;
+  transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.mc-login-google:hover:not(:disabled) { background: rgba(40, 40, 45, 0.85); border-color: rgba(255, 255, 255, 0.22); }
+.mc-login-google:active:not(:disabled) { transform: scale(0.98); }
+.mc-login-google:disabled { opacity: 0.55; cursor: default; }
+
+/* Petits écrans en hauteur : logo plus petit ; au-delà, la page défile (inscription). */
+@media (max-height: 760px) {
+  .mc-login-logo { width: 96px; height: 96px; border-radius: 25px; }
+  .mc-login-card { gap: 10px; }
+  .mc-login-form { gap: 9px; }
+  .mc-login-perch { padding-top: 96px; }
+}
+@media (max-height: 660px) {
+  .auth-screen.mc-login { align-content: start; }
+  .mc-login-logo { width: 82px; height: 82px; border-radius: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-login-bubble { animation-play-state: paused !important; }
 }

@@ -1,0 +1,19 @@
+# Secrets locaux du Worker pour `npm run dev` (ne jamais commiter de vrai `.dev.vars`).
+# Copier vers `server/.dev.vars` et renseigner uniquement les services souhaités en local.
+
+# Super Administrateur (min 32 caractères)
+SUPER_ADMIN_BOOTSTRAP_SECRET=dev-only-superadmin-bootstrap-secret-32-chars
+
+# Google OAuth (Console Google Cloud > Identifiants OAuth 2.0 Web)
+# URI de redirection autorisée : http://localhost:8787/api/auth/google/callback
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# Envoi d'e-mails de réinitialisation (Resend)
+RESEND_API_KEY=
+EMAIL_FROM=
+
+# Web Push PWA (VAPID P-256)
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_JWK=
+VAPID_SUBJECT=mailto:contact@example.com

@@ -1,0 +1,11 @@
+{
+  "appId": "bf.mychord.app",
+  "appName": "MyChord",
+  "webDir": "build",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
