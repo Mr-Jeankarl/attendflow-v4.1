@@ -12,7 +12,7 @@ ALLOWED_ORIGINS = "http://localhost:3000,https://localhost,capacitor://localhost
 binding = "DB"
 database_name = "mychord"
 # Renseigné après `wrangler d1 create mychord`.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "3f7c293d-65d3-4ee0-9e6b-efa819383cd6"
 migrations_dir = "migrations"
 
 # Fichiers (partitions, audios, logo, photos).
