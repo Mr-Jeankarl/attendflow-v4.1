@@ -40,7 +40,7 @@ Les livrables fournis dans le zip sont construits sans adresse de serveur. Une f
 
 ## Développement local
 
-Node.js 20.
+Node.js 22.
 
 ```
 npm install --legacy-peer-deps

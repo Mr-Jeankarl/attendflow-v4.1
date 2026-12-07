@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: npm ci --legacy-peer-deps
       - run: npm test
       - name: Migrations de la base
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: npm ci --legacy-peer-deps
       - name: Vérifier l'adresse de l'API
         run: test -n "${{ vars.API_URL }}" || (echo "Variable API_URL manquante (Settings > Secrets and variables > Actions > Variables)." && exit 1)
